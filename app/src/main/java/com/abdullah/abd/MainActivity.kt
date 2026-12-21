@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -20,6 +21,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.abdullah.abd.data.AbdDatabase
+import com.abdullah.abd.data.ShopRecord
+import java.util.Locale
 
 private data class AppTheme(val name: String, val background: Color, val panel: Color, val accent: Color)
 private val themes = listOf(
@@ -43,6 +47,7 @@ class MainActivity : ComponentActivity() {
 private fun AbdApp() {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
+    val database = remember { AbdDatabase(context.applicationContext) }
     var selectedTab by remember { mutableStateOf("Home") }
     var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 5).coerceIn(themes.indices)) }
     val theme = themes[selectedTheme]
@@ -71,9 +76,9 @@ private fun AbdApp() {
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 when (selectedTab) {
                     "Home" -> HomeScreen(theme) { selectedTab = it }
-                    "Shops" -> SimpleScreen("Shops", "Your shop list and POS ID search will appear here.")
-                    "Payments" -> SimpleScreen("Payments", "Record collections, expenses and pending payments here.")
-                    "Reports" -> SimpleScreen("Daily reports", "Daily collection, commission and expense summaries will appear here.")
+                    "Shops" -> ShopsScreen(database, theme)
+                    "Payments" -> SimpleScreen("Payments", "Collection entry and payment history are the next module.")
+                    "Reports" -> SimpleScreen("Daily reports", "Daily collection, commission and expense summaries are the next module.")
                     "Settings" -> SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, theme)
                 }
             }
@@ -83,6 +88,14 @@ private fun AbdApp() {
 
 @Composable
 private fun HomeScreen(theme: AppTheme, onNavigate: (String) -> Unit) {
+    val context = LocalContext.current
+    val database = remember { AbdDatabase(context.applicationContext) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val shops = remember(refresh) { database.allShops() }
+    val totalDue = shops.sumOf { it.totalDue }
+    val collected = shops.sumOf { it.collection }
+    val expenses = shops.sumOf { it.expense }
+    val pending = (totalDue - collected).coerceAtLeast(0.0)
     Spacer(Modifier.height(22.dp))
     Text("ABD COLLECTS", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("COLLECTION MANAGEMENT", fontSize = 11.sp, letterSpacing = 2.sp, color = Color.Gray)
@@ -91,21 +104,136 @@ private fun HomeScreen(theme: AppTheme, onNavigate: (String) -> Unit) {
     Text("Your collection overview", color = Color.Gray, fontSize = 13.sp)
     Spacer(Modifier.height(20.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MetricCard("TOTAL DUE", "AED 0.00", Modifier.weight(1f), theme)
-        MetricCard("COLLECTED", "AED 0.00", Modifier.weight(1f), theme)
+        MetricCard("TOTAL DUE", money(totalDue), Modifier.weight(1f), theme)
+        MetricCard("COLLECTED", money(collected), Modifier.weight(1f), theme)
     }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MetricCard("EXPENSES", "AED 0.00", Modifier.weight(1f), theme)
-        MetricCard("PENDING", "AED 0.00", Modifier.weight(1f), theme)
+        MetricCard("EXPENSES", money(expenses), Modifier.weight(1f), theme)
+        MetricCard("PENDING", money(pending), Modifier.weight(1f), theme)
     }
     Spacer(Modifier.height(22.dp))
     Text("QUICK ACTIONS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     Spacer(Modifier.height(10.dp))
-    ActionTile("Import weekly Excel", "Update shop dues from your latest file", Icons.Default.UploadFile, theme) { onNavigate("Shops") }
+    ActionTile("Manage shops", "Search and add shops using POS ID", Icons.Default.Store, theme) { onNavigate("Shops") }
     ActionTile("Record collection", "Add a shop payment", Icons.Default.AddCard, theme) { onNavigate("Payments") }
     ActionTile("Daily report", "Review and share today's summary", Icons.Default.Description, theme) { onNavigate("Reports") }
 }
+
+@Composable
+private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
+    var query by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+    var showAdd by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    val shops = remember(query, refresh) { database.searchShops(query) }
+    Spacer(Modifier.height(22.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Shops", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("${shops.size} shops in your records", color = Color.Gray, fontSize = 12.sp)
+        }
+        Button(onClick = { showAdd = true }, colors = ButtonDefaults.buttonColors(containerColor = theme.accent)) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(Modifier.width(5.dp))
+            Text("Add shop")
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    OutlinedTextField(
+        value = query, onValueChange = { query = it },
+        modifier = Modifier.fillMaxWidth(),
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        placeholder = { Text("Search shop name or POS ID") },
+        singleLine = true
+    )
+    if (message.isNotBlank()) {
+        Text(message, color = theme.accent, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    }
+    Spacer(Modifier.height(10.dp))
+    if (shops.isEmpty()) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+            Column(Modifier.padding(20.dp)) {
+                Icon(Icons.Default.Storefront, contentDescription = null, tint = theme.accent)
+                Spacer(Modifier.height(8.dp))
+                Text(if (query.isBlank()) "No shops added yet" else "No matching shops", fontWeight = FontWeight.Bold)
+                Text("Add a shop now, or import your weekly shop file when the importer is ready.", color = Color.Gray, fontSize = 12.sp)
+            }
+        }
+    } else {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
+            items(shops, key = { it.posId }) { shop ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(shop.shopName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("POS ID: ${shop.posId}" + if (shop.bindWith.isNotBlank()) "  •  ${shop.bindWith}" else "", color = Color.Gray, fontSize = 11.sp)
+                        Spacer(Modifier.height(9.dp))
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            ShopAmount("TOTAL DUE", shop.totalDue, theme)
+                            ShopAmount("COLLECTED", shop.collection, theme)
+                            ShopAmount("PENDING", (shop.totalDue - shop.collection).coerceAtLeast(0.0), theme)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showAdd) {
+        AddShopDialog(theme, onDismiss = { showAdd = false }, onSave = { pos, name, bind, due ->
+            try {
+                database.upsertImportedShop(ShopRecord(pos, name, bind, due))
+                refresh++
+                message = "Shop saved successfully."
+                showAdd = false
+            } catch (e: Exception) {
+                message = e.message ?: "Unable to save shop."
+            }
+        })
+    }
+}
+
+@Composable
+private fun AddShopDialog(theme: AppTheme, onDismiss: () -> Unit, onSave: (String, String, String, Double) -> Unit) {
+    var posId by remember { mutableStateOf("") }
+    var shopName by remember { mutableStateOf("") }
+    var bindWith by remember { mutableStateOf("") }
+    var due by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add shop") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(posId, { posId = it }, label = { Text("POS ID") }, singleLine = true)
+                OutlinedTextField(shopName, { shopName = it }, label = { Text("Shop name") }, singleLine = true)
+                OutlinedTextField(bindWith, { bindWith = it }, label = { Text("Bind with (optional)") }, singleLine = true)
+                OutlinedTextField(due, { due = it }, label = { Text("Total due (AED)") }, singleLine = true)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val amount = due.toDoubleOrNull() ?: 0.0
+                when {
+                    posId.isBlank() || shopName.isBlank() -> error = "POS ID and shop name are required."
+                    amount < 0 -> error = "Total due cannot be negative."
+                    else -> onSave(posId.trim(), shopName.trim(), bindWith.trim(), amount)
+                }
+            }) { Text("Save", color = theme.accent) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun ShopAmount(label: String, amount: Double, theme: AppTheme) {
+    Column {
+        Text(label, fontSize = 9.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
+        Text(money(amount), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = theme.accent)
+    }
+}
+
+private fun money(value: Double): String = String.format(Locale.US, "AED %,.2f", value)
 
 @Composable
 private fun MetricCard(title: String, value: String, modifier: Modifier, theme: AppTheme) {
@@ -113,7 +241,7 @@ private fun MetricCard(title: String, value: String, modifier: Modifier, theme: 
         Column(Modifier.padding(15.dp)) {
             Text(title, fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = theme.accent)
+            Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = theme.accent)
         }
     }
 }
