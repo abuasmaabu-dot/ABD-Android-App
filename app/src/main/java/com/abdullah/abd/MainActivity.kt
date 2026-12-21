@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdullah.abd.data.AbdDatabase
@@ -51,10 +52,10 @@ private fun AbdApp() {
     val database = remember { AbdDatabase(context.applicationContext) }
     var selectedTab by remember { mutableStateOf("Home") }
     var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 5).coerceIn(themes.indices)) }
-    var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 0).coerceIn(0, 3)) }
+    var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 0).coerceIn(0, 2)) }
     val theme = themes[selectedTheme]
-    val appFont = when (selectedFont) { 1 -> FontFamily.Serif; 2 -> FontFamily.Monospace; 3 -> FontFamily.Cursive; else -> FontFamily.SansSerif }
-    MaterialTheme(typography = Typography(defaultFontFamily = appFont), colorScheme = darkColorScheme(
+    val appFont = appFontFamily(selectedFont)
+    MaterialTheme(typography = appTypography(appFont), colorScheme = darkColorScheme(
         background = theme.background, surface = theme.panel, primary = theme.accent,
         onBackground = if (selectedTheme == 2) Color(0xFF17202A) else Color.White,
         onSurface = if (selectedTheme == 2) Color(0xFF17202A) else Color.White
@@ -271,6 +272,43 @@ private fun SimpleScreen(title: String, description: String) {
     Text(description, color = Color.Gray)
 }
 
+private fun appFontFamily(index: Int): FontFamily = when (index) {
+    1 -> FontFamily(
+        Font(R.font.alegreya_variable, FontWeight.Normal),
+        Font(R.font.alegreya_variable, FontWeight.Medium),
+        Font(R.font.alegreya_variable, FontWeight.Bold),
+        Font(R.font.alegreya_variable, FontWeight.ExtraBold)
+    )
+    2 -> FontFamily.Default
+    else -> FontFamily(
+        Font(R.font.nunito_variable, FontWeight.Normal),
+        Font(R.font.nunito_variable, FontWeight.Medium),
+        Font(R.font.nunito_variable, FontWeight.Bold),
+        Font(R.font.nunito_variable, FontWeight.ExtraBold)
+    )
+}
+
+private fun appTypography(family: FontFamily): Typography {
+    val base = Typography()
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = family),
+        displayMedium = base.displayMedium.copy(fontFamily = family),
+        displaySmall = base.displaySmall.copy(fontFamily = family),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family),
+        titleLarge = base.titleLarge.copy(fontFamily = family),
+        titleMedium = base.titleMedium.copy(fontFamily = family),
+        titleSmall = base.titleSmall.copy(fontFamily = family),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family),
+        bodySmall = base.bodySmall.copy(fontFamily = family),
+        labelLarge = base.labelLarge.copy(fontFamily = family),
+        labelMedium = base.labelMedium.copy(fontFamily = family),
+        labelSmall = base.labelSmall.copy(fontFamily = family)
+    )
+}
+
 @Composable
 private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme) {
     Spacer(Modifier.height(26.dp))
@@ -279,11 +317,11 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     Spacer(Modifier.height(20.dp))
     Text("FONT STYLE", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Spacer(Modifier.height(9.dp))
-    val fontNames = listOf("Modern Sans", "Elegant Serif", "Monospace", "Soft Cursive")
+    val fontNames = listOf("Nunito", "Alegreya", "System Default")
     fontNames.forEachIndexed { index, fontName ->
         Card(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { onFontSelect(index) }, colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(13.dp)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(fontName, Modifier.weight(1f), fontFamily = when(index) { 1 -> FontFamily.Serif; 2 -> FontFamily.Monospace; 3 -> FontFamily.Cursive; else -> FontFamily.SansSerif }, fontSize = 16.sp)
+                Text(fontName, Modifier.weight(1f), fontFamily = appFontFamily(index), fontSize = 16.sp)
                 if (selectedFont == index) Icon(Icons.Default.CheckCircle, null, tint = theme.accent)
             }
         }
