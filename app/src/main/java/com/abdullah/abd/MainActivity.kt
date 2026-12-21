@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdullah.abd.data.AbdDatabase
@@ -50,8 +51,10 @@ private fun AbdApp() {
     val database = remember { AbdDatabase(context.applicationContext) }
     var selectedTab by remember { mutableStateOf("Home") }
     var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 5).coerceIn(themes.indices)) }
+    var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 0).coerceIn(0, 3)) }
     val theme = themes[selectedTheme]
-    MaterialTheme(colorScheme = darkColorScheme(
+    val appFont = when (selectedFont) { 1 -> FontFamily.Serif; 2 -> FontFamily.Monospace; 3 -> FontFamily.Cursive; else -> FontFamily.SansSerif }
+    MaterialTheme(typography = Typography(defaultFontFamily = appFont), colorScheme = darkColorScheme(
         background = theme.background, surface = theme.panel, primary = theme.accent,
         onBackground = if (selectedTheme == 2) Color(0xFF17202A) else Color.White,
         onSurface = if (selectedTheme == 2) Color(0xFF17202A) else Color.White
@@ -79,7 +82,7 @@ private fun AbdApp() {
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
                     "Reports" -> SimpleScreen("Daily reports", "Daily collection, commission and expense summaries are the next module.")
-                    "Settings" -> SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, theme)
+                    "Settings" -> SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme)
                 }
             }
         }
@@ -269,11 +272,26 @@ private fun SimpleScreen(title: String, description: String) {
 }
 
 @Composable
-private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, theme: AppTheme) {
+private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme) {
     Spacer(Modifier.height(26.dp))
-    Text("Appearance", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-    Text("Choose your app interface theme", color = Color.Gray)
-    Spacer(Modifier.height(16.dp))
+    Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
+    Text("Choose your interface style and typography", color = Color.Gray)
+    Spacer(Modifier.height(20.dp))
+    Text("FONT STYLE", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    Spacer(Modifier.height(9.dp))
+    val fontNames = listOf("Modern Sans", "Elegant Serif", "Monospace", "Soft Cursive")
+    fontNames.forEachIndexed { index, fontName ->
+        Card(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { onFontSelect(index) }, colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(13.dp)) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(fontName, Modifier.weight(1f), fontFamily = when(index) { 1 -> FontFamily.Serif; 2 -> FontFamily.Monospace; 3 -> FontFamily.Cursive; else -> FontFamily.SansSerif }, fontSize = 16.sp)
+                if (selectedFont == index) Icon(Icons.Default.CheckCircle, null, tint = theme.accent)
+            }
+        }
+    }
+    Spacer(Modifier.height(22.dp))
+    Text("COLOUR THEMES", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    Text("Choose your app interface theme", color = Color.Gray, fontSize = 12.sp)
+    Spacer(Modifier.height(12.dp))
     LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         items(themes.size) { index ->
             val item = themes[index]
