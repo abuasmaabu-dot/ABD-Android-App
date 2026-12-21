@@ -291,21 +291,21 @@ private fun appFontFamily(index: Int): FontFamily = when (index) {
 private fun appTypography(family: FontFamily): Typography {
     val base = Typography()
     return base.copy(
-        displayLarge = base.displayLarge.copy(fontFamily = family),
-        displayMedium = base.displayMedium.copy(fontFamily = family),
-        displaySmall = base.displaySmall.copy(fontFamily = family),
-        headlineLarge = base.headlineLarge.copy(fontFamily = family),
-        headlineMedium = base.headlineMedium.copy(fontFamily = family),
-        headlineSmall = base.headlineSmall.copy(fontFamily = family),
-        titleLarge = base.titleLarge.copy(fontFamily = family),
-        titleMedium = base.titleMedium.copy(fontFamily = family),
-        titleSmall = base.titleSmall.copy(fontFamily = family),
-        bodyLarge = base.bodyLarge.copy(fontFamily = family),
-        bodyMedium = base.bodyMedium.copy(fontFamily = family),
-        bodySmall = base.bodySmall.copy(fontFamily = family),
-        labelLarge = base.labelLarge.copy(fontFamily = family),
-        labelMedium = base.labelMedium.copy(fontFamily = family),
-        labelSmall = base.labelSmall.copy(fontFamily = family)
+        displayLarge = base.displayLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        displayMedium = base.displayMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        displaySmall = base.displaySmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        titleLarge = base.titleLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        titleMedium = base.titleMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        titleSmall = base.titleSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        bodySmall = base.bodySmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        labelLarge = base.labelLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        labelMedium = base.labelMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        labelSmall = base.labelSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold)
     )
 }
 
