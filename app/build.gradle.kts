@@ -23,6 +23,33 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+// Download the open-source Google Fonts used by the font selector.
+tasks.register("downloadTypographyFonts") {
+    val fontDir = layout.projectDirectory.dir("src/main/res/font")
+    val nunitoFile = fontDir.file("nunito_variable.ttf")
+    val alegreyaFile = fontDir.file("alegreya_variable.ttf")
+    outputs.files(nunitoFile, alegreyaFile)
+    doLast {
+        fontDir.asFile.mkdirs()
+        val fontSources = mapOf(
+            "nunito_variable.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf",
+            "alegreya_variable.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreya/Alegreya%5Bwght%5D.ttf"
+        )
+        fontSources.forEach { (fileName, sourceUrl) ->
+            val target = fontDir.file(fileName).asFile
+            if (!target.exists() || target.length() == 0L) {
+                java.net.URL(sourceUrl).openStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("downloadTypographyFonts")
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
