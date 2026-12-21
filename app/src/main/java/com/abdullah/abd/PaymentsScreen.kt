@@ -44,13 +44,15 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
             Text("Your daily numbers", fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
             SummaryLine("Total collection", summary.collections)
-            SummaryLine("Special commission", summary.commissions)
-            SummaryLine("Petrol expense", summary.petrolExpenses)
-            SummaryLine("Wi-Fi expense", summary.wifiExpenses)
-            SummaryLine("Other expenses", summary.otherExpenses)
-            SummaryLine("Total expenses", summary.expenses)
+            SummaryLine("Bonus commission", summary.commissions)
+            SummaryLine("EXPENSES", summary.expenses, true)
+            SummaryLine("  Wi-Fi expenses", summary.wifiExpenses)
+            SummaryLine("  Petrol expenses", summary.petrolExpenses)
+            SummaryLine("  Parking expenses", summary.parkingExpenses)
+            SummaryLine("  Promoters salary", summary.promotersSalary)
+            SummaryLine("  Promoters commission", summary.promotersCommission)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SummaryLine("Net collection", summary.netCollection, true)
+            SummaryLine("NET AMOUNT", summary.netCollection, true)
             SummaryLine("Total pending", summary.pendingBalance, true)
         }
     }
@@ -207,7 +209,7 @@ private fun ExpenseDialog(
                         Text("Expense type: $category")
                     }
                     DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
-                        listOf("Petrol", "Wi-Fi", "Other").forEach { type ->
+                        listOf("Wi-Fi", "Petrol", "Parking", "Promoters Salary", "Promoters Commission").forEach { type ->
                             DropdownMenuItem(text = { Text(type) }, onClick = { category = type; categoryExpanded = false })
                         }
                     }
