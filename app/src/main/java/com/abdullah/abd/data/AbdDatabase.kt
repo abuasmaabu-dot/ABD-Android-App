@@ -25,6 +25,9 @@ data class DailySummary(
     val petrolExpenses: Double,
     val wifiExpenses: Double,
     val otherExpenses: Double,
+    val parkingExpenses: Double,
+    val promotersSalary: Double,
+    val promotersCommission: Double,
     val netCollection: Double,
     val pendingBalance: Double
 )
@@ -252,10 +255,13 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         val petrol = sumExpenseCategory("Petrol", date)
         val wifi = sumExpenseCategory("Wi-Fi", date)
         val other = sumExpenseCategory("Other", date)
+        val parking = sumExpenseCategory("Parking", date)
+        val promotersSalary = sumExpenseCategory("Promoters Salary", date)
+        val promotersCommission = sumExpenseCategory("Promoters Commission", date)
         val pending = readableDatabase.rawQuery(
             "SELECT COALESCE(SUM(MAX(total_due - collection, 0)), 0) FROM shops", null
         ).use { if (it.moveToFirst()) it.getDouble(0) else 0.0 }
-        return DailySummary(date, collections, expenses, commissions, petrol, wifi, other, collections - commissions - expenses, pending)
+        return DailySummary(date, collections, expenses, commissions, petrol, wifi, other, parking, promotersSalary, promotersCommission, collections - commissions - expenses, pending)
     }
 
     fun allShops(): List<ShopRecord> = searchShops()
