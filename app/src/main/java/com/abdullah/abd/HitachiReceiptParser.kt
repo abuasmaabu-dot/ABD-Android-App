@@ -21,7 +21,7 @@ object HitachiReceiptParser {
             ?: Regex("""(?i)TOTAL\s*[:\-]?\s*([\d,]+(?:\.\d{1,2})?)""")
                 .find(normalized)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
 
-        val header = Regex("""(?i)DENOM(?:INATION)?[\\s\\S]*?(?:VALUE|AMOUNT)""").find(normalized)
+            val header = Regex("""(?i)DENOM(?:INATION)?[\s\S]*?(?:VALUE|AMOUNT)""").find(normalized)
         val afterHeader = if (header != null) normalized.substring(header.range.last + 1) else normalized
         val body = afterHeader.substring(0, Regex("(?i)TOTAL").find(afterHeader)?.range?.first ?: afterHeader.length)
         val tokens = numberPattern.findAll(body).mapNotNull { it.value.replace(",", "").toDoubleOrNull() }.toList()
