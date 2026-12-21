@@ -67,6 +67,11 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
             Text("Expense")
         }
     }
+    CashSubmissionSection(database, theme) { savedMessage ->
+        message = savedMessage
+        refresh++
+    }
+    Spacer(Modifier.height(14.dp))
     if (shops.isEmpty()) {
         Text("Add shops first in the Shops tab to record collections.", color = androidx.compose.ui.graphics.Color.Gray, modifier = Modifier.padding(top = 16.dp))
     } else {
