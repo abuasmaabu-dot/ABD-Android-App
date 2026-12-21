@@ -1,0 +1,163 @@
+package com.abdullah.abd
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private data class AppTheme(val name: String, val background: Color, val panel: Color, val accent: Color)
+private val themes = listOf(
+    AppTheme("Midnight Blue", Color(0xFF081426), Color(0xFF13243B), Color(0xFF5EA8FF)),
+    AppTheme("Black & Green", Color(0xFF080B09), Color(0xFF171F19), Color(0xFF35D07F)),
+    AppTheme("Minimal White", Color(0xFFF3F5F7), Color.White, Color(0xFF2364AA)),
+    AppTheme("Glassmorphism", Color(0xFF182033), Color(0xFF293650), Color(0xFFB5A2FF)),
+    AppTheme("Corporate Blue", Color(0xFF071B35), Color(0xFF102D50), Color(0xFF36A5FF)),
+    AppTheme("Dashboard Pro", Color(0xFF101216), Color(0xFF20242B), Color(0xFFFFB84D)),
+    AppTheme("Compact Manager", Color(0xFF111318), Color(0xFF1B2028), Color(0xFF56C7C2))
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { AbdApp() }
+    }
+}
+
+@Composable
+private fun AbdApp() {
+    var selectedTab by remember { mutableStateOf("Home") }
+    var selectedTheme by remember { mutableIntStateOf(5) }
+    val theme = themes[selectedTheme]
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = theme.background, surface = theme.panel, primary = theme.accent,
+        onBackground = if (selectedTheme == 2) Color(0xFF17202A) else Color.White,
+        onSurface = if (selectedTheme == 2) Color(0xFF17202A) else Color.White
+    )) {
+        Scaffold(
+            containerColor = theme.background,
+            bottomBar = {
+                NavigationBar(containerColor = theme.panel) {
+                    val tabs = listOf("Home", "Shops", "Payments", "Reports", "Settings")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Store, Icons.Default.Payments, Icons.Default.Assessment, Icons.Default.Settings)
+                    tabs.forEachIndexed { index, tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            icon = { Icon(icons[index], contentDescription = tab) },
+                            label = { Text(tab, fontSize = 10.sp) }
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
+                when (selectedTab) {
+                    "Home" -> HomeScreen(theme)
+                    "Shops" -> SimpleScreen("Shops", "Your shop list and POS ID search will appear here.")
+                    "Payments" -> SimpleScreen("Payments", "Record collections, expenses and pending payments here.")
+                    "Reports" -> SimpleScreen("Daily reports", "Daily collection, commission and expense summaries will appear here.")
+                    "Settings" -> SettingsScreen(selectedTheme, { selectedTheme = it }, theme)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(theme: AppTheme) {
+    Spacer(Modifier.height(22.dp))
+    Text("ABD COLLECTS", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
+    Text("COLLECTION MANAGEMENT", fontSize = 11.sp, letterSpacing = 2.sp, color = Color.Gray)
+    Spacer(Modifier.height(24.dp))
+    Text("Good day, ABDULLAH", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    Text("Your collection overview", color = Color.Gray, fontSize = 13.sp)
+    Spacer(Modifier.height(20.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        MetricCard("TOTAL DUE", "AED 0.00", Modifier.weight(1f), theme)
+        MetricCard("COLLECTED", "AED 0.00", Modifier.weight(1f), theme)
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        MetricCard("EXPENSES", "AED 0.00", Modifier.weight(1f), theme)
+        MetricCard("PENDING", "AED 0.00", Modifier.weight(1f), theme)
+    }
+    Spacer(Modifier.height(22.dp))
+    Text("QUICK ACTIONS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    Spacer(Modifier.height(10.dp))
+    ActionTile("Import weekly Excel", "Update shop dues from your latest file", Icons.Default.UploadFile, theme)
+    ActionTile("Record collection", "Add a shop payment", Icons.Default.AddCard, theme)
+    ActionTile("Daily report", "Review and share today's summary", Icons.Default.Description, theme)
+}
+
+@Composable
+private fun MetricCard(title: String, value: String, modifier: Modifier, theme: AppTheme) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(15.dp)) {
+            Text(title, fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = theme.accent)
+        }
+    }
+}
+
+@Composable
+private fun ActionTile(title: String, subtitle: String, icon: ImageVector, theme: AppTheme) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = theme.accent)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = Color.Gray, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimpleScreen(title: String, description: String) {
+    Spacer(Modifier.height(26.dp))
+    Text(title, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(8.dp))
+    Text(description, color = Color.Gray)
+}
+
+@Composable
+private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, theme: AppTheme) {
+    Spacer(Modifier.height(26.dp))
+    Text("Appearance", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+    Text("Choose your app interface theme", color = Color.Gray)
+    Spacer(Modifier.height(16.dp))
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        items(themes.size) { index ->
+            val item = themes[index]
+            Card(
+                Modifier.fillMaxWidth().clickable { onSelect(index) },
+                colors = CardDefaults.cardColors(containerColor = item.panel),
+                shape = RoundedCornerShape(13.dp)
+            ) {
+                Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(22.dp).background(item.accent, RoundedCornerShape(7.dp)))
+                    Spacer(Modifier.width(12.dp))
+                    Text(item.name, Modifier.weight(1f), color = if (index == 2) Color.DarkGray else Color.White)
+                    if (selected == index) Icon(Icons.Default.CheckCircle, null, tint = item.accent)
+                }
+            }
+        }
+    }
+}
