@@ -1,0 +1,200 @@
+package com.abdullah.abd.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class ShopRecord(
+    val posId: String,
+    val shopName: String,
+    val bindWith: String = "",
+    val totalDue: Double = 0.0,
+    val collection: Double = 0.0,
+    val expense: Double = 0.0
+)
+
+data class DailySummary(
+    val date: String,
+    val collections: Double,
+    val expenses: Double,
+    val commissions: Double,
+    val netCollection: Double,
+    val pendingBalance: Double
+)
+
+class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 1) {
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE shops (
+                pos_id TEXT PRIMARY KEY NOT NULL,
+                shop_name TEXT NOT NULL,
+                bind_with TEXT NOT NULL DEFAULT '',
+                total_due REAL NOT NULL DEFAULT 0,
+                collection REAL NOT NULL DEFAULT 0,
+                expense REAL NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pos_id TEXT NOT NULL,
+                amount REAL NOT NULL,
+                paid_at TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY(pos_id) REFERENCES shops(pos_id)
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE expenses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pos_id TEXT,
+                amount REAL NOT NULL,
+                spent_at TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT ''
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE commissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pos_id TEXT NOT NULL,
+                amount REAL NOT NULL,
+                recorded_at TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                FOREIGN KEY(pos_id) REFERENCES shops(pos_id)
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX payments_date_idx ON payments(paid_at)")
+        db.execSQL("CREATE INDEX expenses_date_idx ON expenses(spent_at)")
+        db.execSQL("CREATE INDEX commissions_date_idx ON commissions(recorded_at)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Database migrations will be added here before changing the schema version.
+    }
+
+    fun upsertImportedShop(shop: ShopRecord) {
+        require(shop.posId.isNotBlank()) { "POS ID cannot be empty" }
+        val db = writableDatabase
+        val existing = getShop(shop.posId)
+        val values = ContentValues().apply {
+            put("pos_id", shop.posId.trim())
+            put("shop_name", shop.shopName.trim())
+            put("bind_with", shop.bindWith)
+            put("total_due", shop.totalDue)
+            // Weekly imports update dues only; recorded collections and expenses are preserved.
+            put("collection", existing?.collection ?: shop.collection)
+            put("expense", existing?.expense ?: shop.expense)
+            put("updated_at", now())
+        }
+        db.insertWithOnConflict("shops", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun importShops(shops: List<ShopRecord>): Int {
+        val db = writableDatabase
+        var imported = 0
+        db.beginTransaction()
+        try {
+            shops.filter { it.posId.isNotBlank() && it.shopName.isNotBlank() }.forEach {
+                upsertImportedShop(it)
+                imported++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return imported
+    }
+
+    fun getShop(posId: String): ShopRecord? {
+        readableDatabase.query(
+            "shops",
+            arrayOf("pos_id", "shop_name", "bind_with", "total_due", "collection", "expense"),
+            "pos_id = ?",
+            arrayOf(posId.trim()),
+            null, null, null
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            return ShopRecord(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                cursor.getDouble(3), cursor.getDouble(4), cursor.getDouble(5)
+            )
+        }
+    }
+
+    fun searchShops(query: String = ""): List<ShopRecord> {
+        val q = query.trim()
+        val sql = if (q.isEmpty()) {
+            "SELECT pos_id, shop_name, bind_with, total_due, collection, expense FROM shops ORDER BY shop_name"
+        } else {
+            "SELECT pos_id, shop_name, bind_with, total_due, collection, expense FROM shops WHERE shop_name LIKE ? OR pos_id LIKE ? ORDER BY shop_name"
+        }
+        readableDatabase.rawQuery(sql, if (q.isEmpty()) null else arrayOf("%$q%", "%$q%")).use { cursor ->
+            val result = mutableListOf<ShopRecord>()
+            while (cursor.moveToNext()) {
+                result += ShopRecord(cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                    cursor.getDouble(3), cursor.getDouble(4), cursor.getDouble(5))
+            }
+            return result
+        }
+    }
+
+    fun recordCollection(posId: String, amount: Double, commission: Double = 0.0, note: String = "") {
+        require(amount > 0.0) { "Collection must be greater than zero" }
+        require(commission >= 0.0 && commission <= amount) { "Commission must be between zero and collection" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val shop = getShop(posId) ?: error("Shop not found")
+            db.insertOrThrow("payments", null, ContentValues().apply {
+                put("pos_id", posId); put("amount", amount); put("paid_at", now()); put("note", note)
+            })
+            db.execSQL("UPDATE shops SET collection = collection + ? WHERE pos_id = ?", arrayOf(amount, posId))
+            if (commission > 0.0) {
+                db.insertOrThrow("commissions", null, ContentValues().apply {
+                    put("pos_id", posId); put("amount", commission); put("recorded_at", now()); put("note", note)
+                })
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun recordExpense(posId: String?, amount: Double, note: String = "") {
+        require(amount > 0.0) { "Expense must be greater than zero" }
+        if (!posId.isNullOrBlank()) require(getShop(posId) != null) { "Shop not found" }
+        writableDatabase.insertOrThrow("expenses", null, ContentValues().apply {
+            put("pos_id", posId); put("amount", amount); put("spent_at", now()); put("note", note)
+        })
+        if (!posId.isNullOrBlank()) {
+            writableDatabase.execSQL("UPDATE shops SET expense = expense + ? WHERE pos_id = ?", arrayOf(amount, posId))
+        }
+    }
+
+    fun dailySummary(date: String = today()): DailySummary {
+        val collections = sumForDate("payments", "paid_at", date)
+        val expenses = sumForDate("expenses", "spent_at", date)
+        val commissions = sumForDate("commissions", "recorded_at", date)
+        val pending = readableDatabase.rawQuery(
+            "SELECT COALESCE(SUM(MAX(total_due - collection, 0)), 0) FROM shops", null
+        ).use { if (it.moveToFirst()) it.getDouble(0) else 0.0 }
+        return DailySummary(date, collections, expenses, commissions, collections - commissions - expenses, pending)
+    }
+
+    fun allShops(): List<ShopRecord> = searchShops()
+
+    private fun sumForDate(table: String, column: String, date: String): Double {
+        val sql = "SELECT COALESCE(SUM(amount), 0) FROM $table WHERE substr($column, 1, 10) = ?"
+        return readableDatabase.rawQuery(sql, arrayOf(date)).use {
+            if (it.moveToFirst()) it.getDouble(0) else 0.0
+        }
+    }
+
+    private fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+    private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+}
