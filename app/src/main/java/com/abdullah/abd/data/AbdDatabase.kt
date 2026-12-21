@@ -22,11 +22,14 @@ data class DailySummary(
     val collections: Double,
     val expenses: Double,
     val commissions: Double,
+    val petrolExpenses: Double,
+    val wifiExpenses: Double,
+    val otherExpenses: Double,
     val netCollection: Double,
     val pendingBalance: Double
 )
 
-class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 1) {
+class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE shops (
@@ -55,7 +58,8 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
                 pos_id TEXT,
                 amount REAL NOT NULL,
                 spent_at TEXT NOT NULL,
-                note TEXT NOT NULL DEFAULT ''
+                note TEXT NOT NULL DEFAULT '',
+                category TEXT NOT NULL DEFAULT 'Other'
             )
         """.trimIndent())
         db.execSQL("""
@@ -74,7 +78,9 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Database migrations will be added here before changing the schema version.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE expenses ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'")
+        }
     }
 
     fun upsertImportedShop(shop: ShopRecord) {
@@ -165,11 +171,11 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         }
     }
 
-    fun recordExpense(posId: String?, amount: Double, note: String = "") {
+    fun recordExpense(posId: String?, amount: Double, note: String = "", category: String = "Other") {
         require(amount > 0.0) { "Expense must be greater than zero" }
         if (!posId.isNullOrBlank()) require(getShop(posId) != null) { "Shop not found" }
         writableDatabase.insertOrThrow("expenses", null, ContentValues().apply {
-            put("pos_id", posId); put("amount", amount); put("spent_at", now()); put("note", note)
+            put("pos_id", posId); put("amount", amount); put("spent_at", now()); put("note", note); put("category", category)
         })
         if (!posId.isNullOrBlank()) {
             writableDatabase.execSQL("UPDATE shops SET expense = expense + ? WHERE pos_id = ?", arrayOf(amount, posId))
@@ -180,13 +186,23 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         val collections = sumForDate("payments", "paid_at", date)
         val expenses = sumForDate("expenses", "spent_at", date)
         val commissions = sumForDate("commissions", "recorded_at", date)
+        val petrol = sumExpenseCategory("Petrol", date)
+        val wifi = sumExpenseCategory("Wi-Fi", date)
+        val other = sumExpenseCategory("Other", date)
         val pending = readableDatabase.rawQuery(
             "SELECT COALESCE(SUM(MAX(total_due - collection, 0)), 0) FROM shops", null
         ).use { if (it.moveToFirst()) it.getDouble(0) else 0.0 }
-        return DailySummary(date, collections, expenses, commissions, collections - commissions - expenses, pending)
+        return DailySummary(date, collections, expenses, commissions, petrol, wifi, other, collections - commissions - expenses, pending)
     }
 
     fun allShops(): List<ShopRecord> = searchShops()
+
+    private fun sumExpenseCategory(category: String, date: String): Double {
+        return readableDatabase.rawQuery(
+            "SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE category = ? AND substr(spent_at, 1, 10) = ?",
+            arrayOf(category, date)
+        ).use { if (it.moveToFirst()) it.getDouble(0) else 0.0 }
+    }
 
     private fun sumForDate(table: String, column: String, date: String): Double {
         val sql = "SELECT COALESCE(SUM(amount), 0) FROM $table WHERE substr($column, 1, 10) = ?"
