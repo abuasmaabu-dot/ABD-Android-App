@@ -1,0 +1,205 @@
+package com.abdullah.abd
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import com.abdullah.abd.data.AbdDatabase
+import com.abdullah.abd.data.ShopRecord
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
+    var refresh by remember { mutableIntStateOf(0) }
+    var showCollection by remember { mutableStateOf(false) }
+    var showExpense by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    val shops = remember(refresh) { database.allShops() }
+    val summary = remember(refresh) {
+        val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        database.dailySummary(date)
+    }
+
+    Spacer(Modifier.height(22.dp))
+    Text("Payments", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+    Text("Record collections, commissions and expenses", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 12.sp)
+    Spacer(Modifier.height(16.dp))
+
+    Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("TODAY'S SUMMARY", fontWeight = FontWeight.Bold, color = theme.accent, fontSize = 12.sp)
+            Spacer(Modifier.height(12.dp))
+            SummaryLine("Collections", summary.collections)
+            SummaryLine("Expenses", summary.expenses)
+            SummaryLine("Special commission", summary.commissions)
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SummaryLine("Net collection", summary.netCollection, true)
+            SummaryLine("Total pending", summary.pendingBalance, true)
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { showCollection = true }, modifier = Modifier.weight(1f), enabled = shops.isNotEmpty()) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text("Collection")
+        }
+        OutlinedButton(onClick = { showExpense = true }, modifier = Modifier.weight(1f)) {
+            Icon(Icons.Default.ReceiptLong, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text("Expense")
+        }
+    }
+    if (shops.isEmpty()) {
+        Text("Add shops first in the Shops tab to record collections.", color = androidx.compose.ui.graphics.Color.Gray, modifier = Modifier.padding(top = 16.dp))
+    } else {
+        Text("SHOP BALANCES", fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+            items(shops, key = { it.posId }) { shop ->
+                Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(shop.shopName, fontWeight = FontWeight.SemiBold)
+                        Text("POS: ${shop.posId}", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 11.sp)
+                        SummaryLine("Pending", (shop.totalDue - shop.collection).coerceAtLeast(0.0), true)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCollection) {
+        CollectionDialog(shops, theme, onDismiss = { showCollection = false }, onSave = { pos, amount, commission, note ->
+            try {
+                database.recordCollection(pos, amount, commission, note)
+                refresh++
+                message = "Collection saved."
+                showCollection = false
+            } catch (e: Exception) { message = e.message ?: "Could not save collection." }
+        })
+    }
+    if (showExpense) {
+        ExpenseDialog(shops, theme, onDismiss = { showExpense = false }, onSave = { pos, amount, note ->
+            try {
+                database.recordExpense(pos, amount, note)
+                refresh++
+                message = "Expense saved."
+                showExpense = false
+            } catch (e: Exception) { message = e.message ?: "Could not save expense." }
+        })
+    }
+    if (message.isNotBlank()) {
+        Text(message, color = theme.accent, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+    }
+}
+
+@Composable
+private fun SummaryLine(label: String, amount: Double, emphasize: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal)
+        Text(String.format(Locale.US, "AED %,.2f", amount), fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun CollectionDialog(
+    shops: List<ShopRecord>,
+    theme: AppTheme,
+    onDismiss: () -> Unit,
+    onSave: (String, Double, Double, String) -> Unit
+) {
+    var selected by remember { mutableStateOf(shops.firstOrNull()?.posId.orEmpty()) }
+    var expanded by remember { mutableStateOf(false) }
+    var amount by remember { mutableStateOf("") }
+    var commission by remember { mutableStateOf("0") }
+    var note by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Record collection") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box {
+                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(shops.firstOrNull { it.posId == selected }?.let { "${it.shopName} • ${it.posId}" } ?: "Select shop")
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        shops.forEach { shop ->
+                            DropdownMenuItem(text = { Text("${shop.shopName} • ${shop.posId}") }, onClick = { selected = shop.posId; expanded = false })
+                        }
+                    }
+                }
+                OutlinedTextField(amount, { amount = it }, label = { Text("Collection amount (AED)") }, singleLine = true)
+                OutlinedTextField(commission, { commission = it }, label = { Text("Special commission (AED)") }, singleLine = true)
+                OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, singleLine = true)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val a = amount.toDoubleOrNull()
+                val c = commission.toDoubleOrNull()
+                when {
+                    selected.isBlank() -> error = "Select a shop."
+                    a == null || a <= 0 -> error = "Enter a valid collection amount."
+                    c == null || c < 0 || c > a -> error = "Commission must be between zero and collection."
+                    else -> onSave(selected, a, c, note)
+                }
+            }) { Text("Save", color = theme.accent) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun ExpenseDialog(
+    shops: List<ShopRecord>,
+    theme: AppTheme,
+    onDismiss: () -> Unit,
+    onSave: (String?, Double, String) -> Unit
+) {
+    var selected by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    var amount by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Record expense") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box {
+                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(shops.firstOrNull { it.posId == selected }?.let { "${it.shopName} • ${it.posId}" } ?: "General expense (no shop)")
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        DropdownMenuItem(text = { Text("General expense (no shop)") }, onClick = { selected = ""; expanded = false })
+                        shops.forEach { shop ->
+                            DropdownMenuItem(text = { Text("${shop.shopName} • ${shop.posId}") }, onClick = { selected = shop.posId; expanded = false })
+                        }
+                    }
+                }
+                OutlinedTextField(amount, { amount = it }, label = { Text("Expense amount (AED)") }, singleLine = true)
+                OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, singleLine = true)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val a = amount.toDoubleOrNull()
+                if (a == null || a <= 0) error = "Enter a valid expense amount."
+                else onSave(selected.ifBlank { null }, a, note)
+            }) { Text("Save", color = theme.accent) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
