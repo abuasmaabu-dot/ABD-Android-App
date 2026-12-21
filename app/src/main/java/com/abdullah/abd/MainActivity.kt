@@ -1,6 +1,7 @@
 package com.abdullah.abd
 
 import android.os.Bundle
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -40,8 +41,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AbdApp() {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
     var selectedTab by remember { mutableStateOf("Home") }
-    var selectedTheme by remember { mutableIntStateOf(5) }
+    var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 5).coerceIn(themes.indices)) }
     val theme = themes[selectedTheme]
     MaterialTheme(colorScheme = darkColorScheme(
         background = theme.background, surface = theme.panel, primary = theme.accent,
@@ -67,11 +70,11 @@ private fun AbdApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 when (selectedTab) {
-                    "Home" -> HomeScreen(theme)
+                    "Home" -> HomeScreen(theme) { selectedTab = it }
                     "Shops" -> SimpleScreen("Shops", "Your shop list and POS ID search will appear here.")
                     "Payments" -> SimpleScreen("Payments", "Record collections, expenses and pending payments here.")
                     "Reports" -> SimpleScreen("Daily reports", "Daily collection, commission and expense summaries will appear here.")
-                    "Settings" -> SettingsScreen(selectedTheme, { selectedTheme = it }, theme)
+                    "Settings" -> SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, theme)
                 }
             }
         }
@@ -79,7 +82,7 @@ private fun AbdApp() {
 }
 
 @Composable
-private fun HomeScreen(theme: AppTheme) {
+private fun HomeScreen(theme: AppTheme, onNavigate: (String) -> Unit) {
     Spacer(Modifier.height(22.dp))
     Text("ABD COLLECTS", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("COLLECTION MANAGEMENT", fontSize = 11.sp, letterSpacing = 2.sp, color = Color.Gray)
@@ -99,9 +102,9 @@ private fun HomeScreen(theme: AppTheme) {
     Spacer(Modifier.height(22.dp))
     Text("QUICK ACTIONS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     Spacer(Modifier.height(10.dp))
-    ActionTile("Import weekly Excel", "Update shop dues from your latest file", Icons.Default.UploadFile, theme)
-    ActionTile("Record collection", "Add a shop payment", Icons.Default.AddCard, theme)
-    ActionTile("Daily report", "Review and share today's summary", Icons.Default.Description, theme)
+    ActionTile("Import weekly Excel", "Update shop dues from your latest file", Icons.Default.UploadFile, theme) { onNavigate("Shops") }
+    ActionTile("Record collection", "Add a shop payment", Icons.Default.AddCard, theme) { onNavigate("Payments") }
+    ActionTile("Daily report", "Review and share today's summary", Icons.Default.Description, theme) { onNavigate("Reports") }
 }
 
 @Composable
@@ -116,8 +119,8 @@ private fun MetricCard(title: String, value: String, modifier: Modifier, theme: 
 }
 
 @Composable
-private fun ActionTile(title: String, subtitle: String, icon: ImageVector, theme: AppTheme) {
-    Card(Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+private fun ActionTile(title: String, subtitle: String, icon: ImageVector, theme: AppTheme, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = theme.accent)
             Spacer(Modifier.width(12.dp))
