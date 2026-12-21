@@ -29,7 +29,7 @@ data class DailySummary(
     val pendingBalance: Double
 )
 
-class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 2) {
+class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE shops (
@@ -75,11 +75,74 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         db.execSQL("CREATE INDEX payments_date_idx ON payments(paid_at)")
         db.execSQL("CREATE INDEX expenses_date_idx ON expenses(spent_at)")
         db.execSQL("CREATE INDEX commissions_date_idx ON commissions(recorded_at)")
+        createSubmissionTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE expenses ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'")
+        }
+        if (oldVersion < 3) createSubmissionTables(db)
+    }
+
+    private fun createSubmissionTables(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS cash_submissions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                submitted_date TEXT NOT NULL,
+                total_amount REAL NOT NULL,
+                submitted_amount REAL NOT NULL,
+                shortage REAL NOT NULL,
+                receipt_text TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS cash_submission_denominations (
+                submission_id INTEGER NOT NULL,
+                denomination INTEGER NOT NULL,
+                note_count INTEGER NOT NULL,
+                amount REAL NOT NULL,
+                PRIMARY KEY(submission_id, denomination),
+                FOREIGN KEY(submission_id) REFERENCES cash_submissions(id)
+            )
+        """.trimIndent())
+    }
+
+    fun saveCashSubmission(
+        date: String,
+        totalAmount: Double,
+        submittedAmount: Double,
+        counts: Map<Int, Int>,
+        receiptText: String = ""
+    ): Long {
+        require(totalAmount >= 0 && submittedAmount >= 0) { "Amounts cannot be negative" }
+        val allowed = listOf(5, 10, 20, 50, 100, 200, 500, 1000)
+        require(counts.all { it.key in allowed && it.value >= 0 }) { "Invalid denomination count" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val id = db.insertOrThrow("cash_submissions", null, ContentValues().apply {
+                put("submitted_date", date)
+                put("total_amount", totalAmount)
+                put("submitted_amount", submittedAmount)
+                put("shortage", totalAmount - submittedAmount)
+                put("receipt_text", receiptText)
+                put("created_at", now())
+            })
+            allowed.forEach { denomination ->
+                val count = counts[denomination] ?: 0
+                db.insertOrThrow("cash_submission_denominations", null, ContentValues().apply {
+                    put("submission_id", id)
+                    put("denomination", denomination)
+                    put("note_count", count)
+                    put("amount", denomination * count.toDouble())
+                })
+            }
+            db.setTransactionSuccessful()
+            return id
+        } finally {
+            db.endTransaction()
         }
     }
 
