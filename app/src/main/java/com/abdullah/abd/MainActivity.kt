@@ -82,7 +82,7 @@ private fun AbdApp() {
                     "Home" -> HomeScreen(theme) { selectedTab = it }
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
-                    "Reports" -> SimpleScreen("Daily reports", "Daily collection, commission and expense summaries are the next module.")
+                    "Reports" -> ReportsScreen(database, theme)
                     "Settings" -> SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme)
                 }
             }
