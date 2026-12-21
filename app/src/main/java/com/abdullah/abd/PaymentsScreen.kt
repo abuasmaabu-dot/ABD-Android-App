@@ -1,6 +1,7 @@
 package com.abdullah.abd
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -31,14 +32,17 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
     }
 
     Spacer(Modifier.height(22.dp))
-    Text("Payments", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-    Text("Record collections, commissions and expenses", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 12.sp)
-    Spacer(Modifier.height(16.dp))
+    Text("PAYMENT CENTRE", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = theme.accent)
+    Text("Payments", fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+    Text("Collections, expenses & commissions", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 13.sp)
+    Spacer(Modifier.height(18.dp))
 
-    Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text("TODAY'S SUMMARY", fontWeight = FontWeight.Bold, color = theme.accent, fontSize = 12.sp)
-            Spacer(Modifier.height(12.dp))
+            Text("TODAY'S OVERVIEW", fontWeight = FontWeight.Bold, color = theme.accent, fontSize = 11.sp, letterSpacing = 1.6.sp)
+            Spacer(Modifier.height(7.dp))
+            Text("Your daily numbers", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(14.dp))
             SummaryLine("Collections", summary.collections)
             SummaryLine("Expenses", summary.expenses)
             SummaryLine("Special commission", summary.commissions)
@@ -49,12 +53,12 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
     }
     Spacer(Modifier.height(14.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        Button(onClick = { showCollection = true }, modifier = Modifier.weight(1f), enabled = shops.isNotEmpty()) {
+        Button(onClick = { showCollection = true }, modifier = Modifier.weight(1f).height(54.dp), enabled = shops.isNotEmpty(), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = androidx.compose.ui.graphics.Color(0xFF101216))) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(Modifier.width(4.dp))
             Text("Collection")
         }
-        OutlinedButton(onClick = { showExpense = true }, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = { showExpense = true }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp)) {
             Icon(Icons.Default.ReceiptLong, contentDescription = null)
             Spacer(Modifier.width(4.dp))
             Text("Expense")
@@ -63,10 +67,10 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
     if (shops.isEmpty()) {
         Text("Add shops first in the Shops tab to record collections.", color = androidx.compose.ui.graphics.Color.Gray, modifier = Modifier.padding(top = 16.dp))
     } else {
-        Text("SHOP BALANCES", fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+        Text("SHOP BALANCES", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.6.sp, color = theme.accent, modifier = Modifier.padding(top = 20.dp, bottom = 9.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             items(shops, key = { it.posId }) { shop ->
-                Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth()) {
+                Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text(shop.shopName, fontWeight = FontWeight.SemiBold)
                         Text("POS: ${shop.posId}", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 11.sp)
