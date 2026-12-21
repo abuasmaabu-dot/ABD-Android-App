@@ -24,7 +24,11 @@ object HitachiReceiptParser {
             val header = Regex("""(?i)DENOM(?:INATION)?[\s\S]*?(?:VALUE|AMOUNT)""").find(normalized)
         val afterHeader = if (header != null) normalized.substring(header.range.last + 1) else normalized
         val body = afterHeader.substring(0, Regex("(?i)TOTAL").find(afterHeader)?.range?.first ?: afterHeader.length)
-        val tokens = numberPattern.findAll(body).mapNotNull { it.value.replace(",", "").toDoubleOrNull() }.toList()
+        val tokens = numberPattern.findAll(body).mapNotNull {
+            val raw = it.value
+            if (raw == "1.000" || raw == "1,000") 1000.0
+            else raw.replace(",", "").toDoubleOrNull()
+        }.toList()
         val counts = mutableMapOf<Int, Int>()
         var rows = 0
         var i = 0
