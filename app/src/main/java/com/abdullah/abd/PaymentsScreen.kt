@@ -43,9 +43,12 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
             Spacer(Modifier.height(7.dp))
             Text("Your daily numbers", fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
-            SummaryLine("Collections", summary.collections)
-            SummaryLine("Expenses", summary.expenses)
+            SummaryLine("Total collection", summary.collections)
             SummaryLine("Special commission", summary.commissions)
+            SummaryLine("Petrol expense", summary.petrolExpenses)
+            SummaryLine("Wi-Fi expense", summary.wifiExpenses)
+            SummaryLine("Other expenses", summary.otherExpenses)
+            SummaryLine("Total expenses", summary.expenses)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SummaryLine("Net collection", summary.netCollection, true)
             SummaryLine("Total pending", summary.pendingBalance, true)
@@ -92,9 +95,9 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
         })
     }
     if (showExpense) {
-        ExpenseDialog(shops, theme, onDismiss = { showExpense = false }, onSave = { pos, amount, note ->
+        ExpenseDialog(shops, theme, onDismiss = { showExpense = false }, onSave = { pos, amount, note, category ->
             try {
-                database.recordExpense(pos, amount, note)
+                database.recordExpense(pos, amount, note, category)
                 refresh++
                 message = "Expense saved."
                 showExpense = false
@@ -169,12 +172,14 @@ private fun ExpenseDialog(
     shops: List<ShopRecord>,
     theme: AppTheme,
     onDismiss: () -> Unit,
-    onSave: (String?, Double, String) -> Unit
+    onSave: (String?, Double, String, String) -> Unit
 ) {
     var selected by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Other") }
+    var categoryExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -192,6 +197,16 @@ private fun ExpenseDialog(
                         }
                     }
                 }
+                Box {
+                    OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Expense type: $category")
+                    }
+                    DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                        listOf("Petrol", "Wi-Fi", "Other").forEach { type ->
+                            DropdownMenuItem(text = { Text(type) }, onClick = { category = type; categoryExpanded = false })
+                        }
+                    }
+                }
                 OutlinedTextField(amount, { amount = it }, label = { Text("Expense amount (AED)") }, singleLine = true)
                 OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, singleLine = true)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -201,7 +216,7 @@ private fun ExpenseDialog(
             TextButton(onClick = {
                 val a = amount.toDoubleOrNull()
                 if (a == null || a <= 0) error = "Enter a valid expense amount."
-                else onSave(selected.ifBlank { null }, a, note)
+                else onSave(selected.ifBlank { null }, a, note, category)
             }) { Text("Save", color = theme.accent) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
