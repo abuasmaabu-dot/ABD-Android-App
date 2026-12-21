@@ -25,7 +25,7 @@ import com.abdullah.abd.data.AbdDatabase
 import com.abdullah.abd.data.ShopRecord
 import java.util.Locale
 
-private data class AppTheme(val name: String, val background: Color, val panel: Color, val accent: Color)
+data class AppTheme(val name: String, val background: Color, val panel: Color, val accent: Color)
 private val themes = listOf(
     AppTheme("Midnight Blue", Color(0xFF081426), Color(0xFF13243B), Color(0xFF5EA8FF)),
     AppTheme("Black & Green", Color(0xFF080B09), Color(0xFF171F19), Color(0xFF35D07F)),
