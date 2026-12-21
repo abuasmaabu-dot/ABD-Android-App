@@ -21,28 +21,24 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
     val counts = remember { mutableStateMapOf<Int, String>().apply { denominations.forEach { put(it, "0") } } }
     var date by remember { mutableStateOf(SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date())) }
     var totalAmount by remember { mutableStateOf("") }
-    var submittedAmount by remember { mutableStateOf("") }
 
     val cashTotal = denominations.sumOf { d -> d.toDouble() * (counts[d]?.toIntOrNull() ?: 0) }
     val noteTotal = denominations.sumOf { counts[it]?.toIntOrNull() ?: 0 }
-    val submitted = submittedAmount.toDoubleOrNull() ?: 0.0
     val expected = totalAmount.toDoubleOrNull() ?: 0.0
-    val shortage = expected - submitted
-    val cashMatches = kotlin.math.abs(cashTotal - submitted) < 0.005
+    val shortage = expected - cashTotal
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("PAYMENT SUBMISSION DETAILS", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             OutlinedTextField(date, { date = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Date (YYYY/MM/DD)") }, singleLine = true)
             OutlinedTextField(totalAmount, { totalAmount = it }, modifier = Modifier.fillMaxWidth(), label = { Text("1. Total Amount (AED)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-            OutlinedTextField(submittedAmount, { submittedAmount = it }, modifier = Modifier.fillMaxWidth(), label = { Text("2. Submitted Amount (AED)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("SHORTAGE", fontWeight = FontWeight.Bold)
                 Text(String.format(Locale.US, "AED %,.2f", shortage), fontWeight = FontWeight.ExtraBold, color = if (shortage == 0.0) theme.accent else MaterialTheme.colorScheme.error)
             }
             HorizontalDivider()
             Text("CASH DENOMINATION — MANUAL ENTRY", fontWeight = FontWeight.Bold, color = theme.accent)
-            Text("Enter the number of notes for each AED denomination. Amounts and totals calculate automatically.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Enter the number of notes for each AED denomination. Submitted Amount calculates automatically from the note counts.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("NOTE", Modifier.weight(0.8f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Text("COUNT", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -67,32 +63,26 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
                 Text("TOTAL NOTES: $noteTotal", fontWeight = FontWeight.Bold)
                 Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontWeight = FontWeight.ExtraBold, color = theme.accent)
             }
-            val mismatch = kotlin.math.abs(cashTotal - submitted) >= 0.005
-            Text(
-                if (mismatch) String.format(Locale.US, "Check required: denomination total differs from Submitted Amount by AED %,.2f", cashTotal - submitted)
-                else "Denomination total matches Submitted Amount.",
-                color = if (mismatch) MaterialTheme.colorScheme.error else theme.accent,
-                fontSize = 12.sp
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("SUBMITTED AMOUNT", fontWeight = FontWeight.Bold)
+                Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontWeight = FontWeight.ExtraBold, color = theme.accent)
+            }
             Button(
                 onClick = {
                     try {
                         require(date.isNotBlank()) { "Enter the submission date." }
                         require(totalAmount.toDoubleOrNull() != null && expected >= 0) { "Enter a valid Total Amount." }
-                        require(submittedAmount.toDoubleOrNull() != null && submitted >= 0) { "Enter a valid Submitted Amount." }
                         require(noteTotal > 0) { "Enter the denomination counts." }
-                        require(cashMatches) { "Denomination total must match Submitted Amount before saving." }
-                        database.saveCashSubmission(date, expected, submitted, denominations.associateWith { counts[it]?.toIntOrNull() ?: 0 })
+                        database.saveCashSubmission(date, expected, cashTotal, denominations.associateWith { counts[it]?.toIntOrNull() ?: 0 })
                         onMessage("Payment submission and denomination details saved.")
                         totalAmount = ""
-                        submittedAmount = ""
                         denominations.forEach { counts[it] = "0" }
                     } catch (error: Exception) {
                         onMessage(error.message ?: "Could not save submission.")
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = cashMatches && noteTotal > 0 && totalAmount.toDoubleOrNull() != null && submittedAmount.toDoubleOrNull() != null
+                enabled = noteTotal > 0 && totalAmount.toDoubleOrNull() != null && expected >= 0
             ) { Text("Save submission details") }
         }
     }
