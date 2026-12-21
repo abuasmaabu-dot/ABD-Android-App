@@ -77,7 +77,7 @@ private fun AbdApp() {
                 when (selectedTab) {
                     "Home" -> HomeScreen(theme) { selectedTab = it }
                     "Shops" -> ShopsScreen(database, theme)
-                    "Payments" -> SimpleScreen("Payments", "Collection entry and payment history are the next module.")
+                    "Payments" -> PaymentsScreen(database, theme)
                     "Reports" -> SimpleScreen("Daily reports", "Daily collection, commission and expense summaries are the next module.")
                     "Settings" -> SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, theme)
                 }
