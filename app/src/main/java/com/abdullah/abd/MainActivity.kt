@@ -130,6 +130,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     var refresh by remember { mutableIntStateOf(0) }
     val shops = remember(refresh) { database.allShops() }
     WeeklyClosingPanel(database, theme) { refresh++ }
+    ShortagePanel(database, theme)
     val totalDue = shops.sumOf { it.totalDue }
     val collected = shops.sumOf { it.collection }
     val expenses = shops.sumOf { it.expense }
@@ -596,4 +597,60 @@ private fun WeeklyClosingPanel(database: AbdDatabase, theme: AppTheme, onChanged
             showReopen = false
         }) { Text("Reopen") }
     }, dismissButton = { TextButton(onClick = { showReopen = false }) { Text("Cancel") } })
+}
+
+
+@Composable
+private fun ShortagePanel(database: AbdDatabase, theme: AppTheme) {
+    var revision by remember { mutableIntStateOf(0) }
+    val shortages = remember(revision) { database.outstandingShortages() }
+    val cash = remember(revision) { database.availableSettlementCash() }
+    val today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).toString()
+    val week = database.activeWeek() ?: java.time.LocalDate.parse(today).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.FRIDAY)).toString()
+    val end = java.time.LocalDate.parse(week).plusDays(6).toString()
+    var selected by remember { mutableStateOf<AbdDatabase.OutstandingShortage?>(null) }
+    var message by remember { mutableStateOf("") }
+    Card(Modifier.fillMaxWidth().padding(top = 12.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+        Column(Modifier.padding(14.dp)) {
+            Text("CASH SHORTAGES", fontWeight = FontWeight.Bold)
+            Text("Today: ${money(shortages.filter { it.date == today }.sumOf { it.remaining })}")
+            Text("Current week: ${money(shortages.filter { it.date in week..end }.sumOf { it.remaining })}")
+            Text("Previous weeks: ${money(shortages.filter { it.date < week }.sumOf { it.remaining })}")
+            Text("All outstanding: ${money(shortages.sumOf { it.remaining })}", color = theme.accent, fontWeight = FontWeight.Bold)
+            Text("Unallocated extra cash: ${money(cash.sumOf { it.available })}", fontSize = 12.sp)
+            shortages.forEach { shortage ->
+                HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(shortage.date)
+                        Text("Remaining: ${money(shortage.remaining)}", fontSize = 12.sp)
+                    }
+                    TextButton(enabled = !database.isActiveWeekClosed(), onClick = { selected = shortage }) { Text("Settle") }
+                }
+            }
+            if (message.isNotBlank()) Text(message, fontSize = 12.sp)
+        }
+    }
+    selected?.let { shortage ->
+        val eligible = cash.filter { it.date >= shortage.date && it.id != shortage.submissionId }
+        var cashId by remember(shortage.submissionId) { mutableStateOf<Long?>(null) }
+        var amount by remember(shortage.submissionId) { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { selected = null }, title = { Text("Settle cash shortage") }, text = {
+            Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                Text("Outstanding: ${money(shortage.remaining)}")
+                if (eligible.isEmpty()) Text("No extra submitted cash available. Record actual cash submission first.")
+                eligible.forEach { source ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = cashId == source.id, onClick = { cashId = source.id; amount = minOf(source.available, shortage.remaining).toString() })
+                        Text("${source.date} • #${source.id} • ${money(source.available)}")
+                    }
+                }
+                OutlinedTextField(amount, { amount = it }, label = { Text("Settlement amount (AED)") }, singleLine = true)
+            }
+        }, confirmButton = { TextButton(enabled = cashId != null && (amount.toDoubleOrNull() ?: 0.0) > 0, onClick = {
+            try { database.allocateShortageSettlement(shortage.submissionId, cashId!!, amount.toDouble()); revision++; message = "Settlement recorded" }
+            catch (e: Exception) { message = e.message ?: "Settlement failed" }
+            selected = null
+        }) { Text("Confirm settlement") } }, dismissButton = { TextButton(onClick = { selected = null }) { Text("Cancel") } })
+    }
 }
