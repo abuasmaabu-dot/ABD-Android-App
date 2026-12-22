@@ -47,45 +47,62 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
             Spacer(Modifier.height(7.dp))
             SummaryLine("Total collection", summary.collections, true, true)
             SummaryLine("Bonus commission", summary.commissions, true, true)
-            SummaryLine("EXPENSES", summary.expenses, true, true)
             var expenseMenuExpanded by remember { mutableStateOf(false) }
-            val expenseOptions = listOf(
-                Triple("Wi-Fi expenses", "Wi-Fi", summary.wifiExpenses),
-                Triple("Petrol expenses", "Petrol", summary.petrolExpenses),
-                Triple("Parking expenses", "Parking", summary.parkingExpenses),
-                Triple("Promoters salary", "Promoters Salary", summary.promotersSalary),
-                Triple("Promoters commission", "Promoters Commission", summary.promotersCommission)
-            )
-            val selectedTypes = remember { mutableStateMapOf<String, Boolean>() }
-            val selectedOptions = expenseOptions.filter { selectedTypes[it.second] == true || it.third != 0.0 }
-            Box {
-                OutlinedButton(onClick = { expenseMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Select expenses (${selectedOptions.size})", modifier = Modifier.weight(1f))
-                    Text("▾")
+            var addingCategory by remember { mutableStateOf(false) }
+            var categoryName by remember { mutableStateOf("") }
+            var expenseError by remember { mutableStateOf("") }
+            val drafts = remember(summary.date) { mutableStateMapOf<String, String>() }
+            val categories = remember(refresh) { database.expenseCategories() }
+            val breakdown = remember(refresh, summary.date) { database.expenseBreakdown(summary.date) }
+            TextButton(onClick = { expenseMenuExpanded = !expenseMenuExpanded }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("EXPENSES", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(String.format(Locale.US, "AED %,.2f", summary.expenses), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (expenseMenuExpanded) "  ▴" else "  ▾")
                 }
-                DropdownMenu(expanded = expenseMenuExpanded, onDismissRequest = { expenseMenuExpanded = false }) {
-                    expenseOptions.forEach { (label, type, amount) ->
-                        val checked = selectedTypes[type] == true || amount != 0.0
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            leadingIcon = { Checkbox(checked = checked, onCheckedChange = null, enabled = amount == 0.0) },
-                            enabled = amount == 0.0,
-                            onClick = { selectedTypes[type] = !checked }
+            }
+            if (expenseMenuExpanded) {
+                categories.forEach { category ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(category, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = drafts[category].orEmpty(),
+                            onValueChange = { drafts[category] = it },
+                            modifier = Modifier.width(110.dp),
+                            singleLine = true,
+                            placeholder = { Text("0.00") },
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
                         )
                     }
-                    TextButton(onClick = { expenseMenuExpanded = false }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
                 }
+                if (addingCategory) {
+                    OutlinedTextField(categoryName, { categoryName = it }, label = { Text("New category name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextButton(onClick = {
+                        try {
+                            database.addExpenseCategory(categoryName)
+                            categoryName = ""
+                            addingCategory = false
+                            expenseError = ""
+                            refresh++
+                        } catch (e: Exception) { expenseError = e.message ?: "Cannot add category" }
+                    }) { Text("Save category") }
+                } else TextButton(onClick = { addingCategory = true }) { Text("+ Add New Category") }
+                if (expenseError.isNotBlank()) Text(expenseError, color = MaterialTheme.colorScheme.error)
+                Button(onClick = {
+                    try {
+                        val entries = drafts.filterValues { it.isNotBlank() }.mapValues { (_, value) ->
+                            value.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } ?: error("Enter valid expense amounts")
+                        }.filterValues { it > 0 }
+                        database.recordGeneralExpenses(entries)
+                        drafts.clear()
+                        expenseError = ""
+                        expenseMenuExpanded = false
+                        refresh++
+                    } catch (e: Exception) { expenseError = e.message ?: "Cannot save expenses" }
+                }, modifier = Modifier.fillMaxWidth(), enabled = drafts.values.any { it.isNotBlank() }) { Text("Save Expenses") }
+                TextButton(onClick = { expenseMenuExpanded = false }) { Text("Collapse") }
             }
-            selectedOptions.forEach { (label, type, amount) ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(label, modifier = Modifier.weight(1f), fontSize = 13.sp)
-                    Text(String.format(Locale.US, "AED %,.2f", amount), fontSize = 13.sp)
-                    IconButton(onClick = { expenseType = type; showExpense = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "Record $label")
-                    }
-                }
-            }
-            if (summary.otherExpenses != 0.0) SummaryLine("Legacy expenses", summary.otherExpenses)
+            breakdown.forEach { (label, amount) -> SummaryLine(label, amount) }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SummaryLine("NET AMOUNT", summary.netCollection, true, true)
             SummaryLine("Total pending", summary.pendingBalance, true, true)
@@ -138,7 +155,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
         })
     }
     if (showExpense) {
-        ExpenseDialog(shops, theme, initialCategory = expenseType, onDismiss = { showExpense = false }, onSave = { pos, amount, note, category ->
+        ExpenseDialog(shops, theme, categories = database.expenseCategories(), initialCategory = expenseType, onDismiss = { showExpense = false }, onSave = { pos, amount, note, category ->
             try {
                 database.recordExpense(pos, amount, note, category)
                 refresh++
@@ -215,6 +232,7 @@ private fun ExpenseDialog(
     shops: List<ShopRecord>,
     theme: AppTheme,
     onDismiss: () -> Unit,
+    categories: List<String>,
     initialCategory: String,
     onSave: (String?, Double, String, String) -> Unit
 ) {
@@ -222,7 +240,7 @@ private fun ExpenseDialog(
     var expanded by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(initialCategory) }
+    var category by remember { mutableStateOf(initialCategory.takeIf { it in categories } ?: categories.firstOrNull().orEmpty()) }
     var categoryExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     AlertDialog(
@@ -246,7 +264,7 @@ private fun ExpenseDialog(
                         Text("Expense type: $category")
                     }
                     DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
-                        listOf("Wi-Fi", "Petrol", "Parking", "Promoters Salary", "Promoters Commission").forEach { type ->
+                        categories.forEach { type ->
                             DropdownMenuItem(text = { Text(type) }, onClick = { category = type; categoryExpanded = false })
                         }
                     }
