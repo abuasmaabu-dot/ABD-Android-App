@@ -1,4 +1,5 @@
 import java.net.URL
+import java.io.File
 
 plugins {
     id("com.android.application")
@@ -58,7 +59,7 @@ tasks.register("downloadTypographyFonts") {
         fontSources.forEach { (fileName, sourceUrl) ->
             val licenseDir = layout.projectDirectory.dir("src/main/assets/font_licenses").asFile
             licenseDir.mkdirs()
-            val license = java.io.File(licenseDir, fileName.removeSuffix(".ttf") + ".txt")
+            val license = File(licenseDir, fileName.removeSuffix(".ttf") + ".txt")
             if (!license.exists() || license.length() == 0L) {
                 URL(sourceUrl.substringBeforeLast("/") + "/OFL.txt").openStream().use { input -> license.outputStream().use { input.copyTo(it) } }
             }
