@@ -117,7 +117,10 @@ private fun AbdApp() {
                     "Home" -> Column(Modifier.weight(1f).fillMaxWidth().dashboardGraphic(graphic, intensity).verticalScroll(rememberScrollState())) { HomeScreen(theme, compactDashboard) { selectedTab = it } }
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
-                    "Reports" -> ReportsScreen(database, theme)
+                    "Reports" -> {
+                        WeeklyClosingPanel(database, theme) { }
+                        ReportsScreen(database, theme)
+                    }
                     "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, compactDashboard, { compactDashboard = it; preferences.edit().putBoolean("compact_dashboard", it).apply() }, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
                 }
             }
@@ -227,7 +230,6 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     Spacer(Modifier.height(18.dp))
     Text("Account management", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     ShortagePanel(database, theme)
-    WeeklyClosingPanel(database, theme) { refresh++ }
     Spacer(Modifier.height(20.dp))
 }
 
