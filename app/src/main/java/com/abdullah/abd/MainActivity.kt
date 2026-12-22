@@ -2,6 +2,9 @@ package com.abdullah.abd
 
 import android.os.Bundle
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import kotlin.math.roundToInt
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -60,8 +63,11 @@ private fun AbdApp() {
     var selectedTab by remember { mutableStateOf("Home") }
     var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 7).coerceIn(themes.indices)) }
     var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 0).coerceIn(0, 2)) }
+    var fontPercent by remember { mutableIntStateOf(preferences.getInt("font_percent", 100).coerceIn(85, 120)) }
+    val deviceDensity = LocalDensity.current
     val theme = themes[selectedTheme]
     val appFont = appFontFamily(selectedFont)
+    CompositionLocalProvider(LocalDensity provides Density(deviceDensity.density, deviceDensity.fontScale * fontPercent / 100f)) {
     MaterialTheme(typography = appTypography(appFont), colorScheme = darkColorScheme(
         background = theme.background, surface = theme.panel, primary = theme.accent,
         onBackground = if (selectedTheme == 2) Color(0xFF17202A) else Color.White,
@@ -90,10 +96,11 @@ private fun AbdApp() {
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
                     "Reports" -> ReportsScreen(database, theme)
-                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme) }
+                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, fontPercent) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
                 }
             }
         }
+    }
     }
 }
 
@@ -318,11 +325,14 @@ private fun appTypography(family: FontFamily): Typography {
 }
 
 @Composable
-private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme) {
+private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, fontPercent: Int, onFontPercent: (Int) -> Unit) {
     Spacer(Modifier.height(26.dp))
     Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("Choose your interface style and typography", color = Color.Gray)
     Spacer(Modifier.height(20.dp))
+    Text("FONT SIZE: $fontPercent%", fontWeight = FontWeight.Bold)
+    Slider(value = fontPercent.toFloat(), onValueChange = { onFontPercent(it.roundToInt()) }, valueRange = 85f..120f, steps = 34)
+    TextButton(onClick = { onFontPercent(100) }) { Text("Reset to 100%") }
     Text("FONT STYLE", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Spacer(Modifier.height(9.dp))
     val fontNames = listOf("Nunito", "Alegreya", "System Default")
