@@ -62,7 +62,7 @@ private fun AbdApp() {
     val database = remember { AbdDatabase(context.applicationContext) }
     var selectedTab by remember { mutableStateOf("Home") }
     var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 7).coerceIn(themes.indices)) }
-    var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 0).coerceIn(0, 2)) }
+    var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 20).coerceIn(0, 20)) }
     var fontPercent by remember { mutableIntStateOf(preferences.getInt("font_percent", 100).coerceIn(85, 120)) }
     val deviceDensity = LocalDensity.current
     val theme = themes[selectedTheme]
@@ -295,6 +295,24 @@ private fun appFontFamily(index: Int): FontFamily = when (index) {
         Font(R.font.alegreya_variable, weight = FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800)))
     )
     2 -> FontFamily.Default
+    3 -> FontFamily(Font(R.font.poppins_abd, weight = FontWeight.Bold))
+    4 -> FontFamily(Font(R.font.montserrat_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    5 -> FontFamily(Font(R.font.inter_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    6 -> FontFamily(Font(R.font.roboto_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    7 -> FontFamily(Font(R.font.outfit_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    8 -> FontFamily(Font(R.font.manrope_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    9 -> FontFamily(Font(R.font.plusjakartasans_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    10 -> FontFamily(Font(R.font.dmsans_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    11 -> FontFamily(Font(R.font.urbanist_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    12 -> FontFamily(Font(R.font.sora_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    13 -> FontFamily(Font(R.font.rubik_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    14 -> FontFamily(Font(R.font.exo2_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    15 -> FontFamily(Font(R.font.rajdhani_abd, weight = FontWeight.Bold))
+    16 -> FontFamily(Font(R.font.barlow_abd, weight = FontWeight.Bold))
+    17 -> FontFamily(Font(R.font.oswald_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    18 -> FontFamily(Font(R.font.lato_abd, weight = FontWeight.Bold))
+    19 -> FontFamily(Font(R.font.spacegrotesk_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    20 -> FontFamily(Font(R.font.lexend_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
     else -> FontFamily(
         Font(R.font.nunito_variable, weight = FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
         Font(R.font.nunito_variable, weight = FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
@@ -335,7 +353,7 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     TextButton(onClick = { onFontPercent(100) }) { Text("Reset to 100%") }
     Text("FONT STYLE", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Spacer(Modifier.height(9.dp))
-    val fontNames = listOf("Nunito", "Alegreya", "System Default")
+    val fontNames = listOf("Nunito", "Alegreya", "System Default", "Poppins", "Montserrat", "Inter", "Roboto", "Outfit", "Manrope", "Plus Jakarta Sans", "DM Sans", "Urbanist", "Sora", "Rubik", "Exo 2", "Rajdhani", "Barlow", "Oswald", "Lato", "Space Grotesk", "Lexend")
     fontNames.forEachIndexed { index, fontName ->
         Card(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { onFontSelect(index) }, colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(13.dp)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
