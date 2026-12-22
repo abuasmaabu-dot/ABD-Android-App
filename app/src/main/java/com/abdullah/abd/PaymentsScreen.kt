@@ -56,23 +56,34 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
                 Triple("Promoters salary", "Promoters Salary", summary.promotersSalary),
                 Triple("Promoters commission", "Promoters Commission", summary.promotersCommission)
             )
+            val selectedTypes = remember { mutableStateMapOf<String, Boolean>() }
+            val selectedOptions = expenseOptions.filter { selectedTypes[it.second] == true || it.third != 0.0 }
             Box {
                 OutlinedButton(onClick = { expenseMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Expense categories", modifier = Modifier.weight(1f))
+                    Text("Select expenses (${selectedOptions.size})", modifier = Modifier.weight(1f))
                     Text("▾")
                 }
                 DropdownMenu(expanded = expenseMenuExpanded, onDismissRequest = { expenseMenuExpanded = false }) {
                     expenseOptions.forEach { (label, type, amount) ->
+                        val checked = selectedTypes[type] == true || amount != 0.0
                         DropdownMenuItem(
                             text = { Text(label) },
-                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
-                            onClick = { expenseMenuExpanded = false; expenseType = type; showExpense = true }
+                            leadingIcon = { Checkbox(checked = checked, onCheckedChange = null, enabled = amount == 0.0) },
+                            enabled = amount == 0.0,
+                            onClick = { selectedTypes[type] = !checked }
                         )
                     }
+                    TextButton(onClick = { expenseMenuExpanded = false }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
                 }
             }
-            expenseOptions.filter { it.third != 0.0 }.forEach { (label, _, amount) ->
-                SummaryLine(label, amount)
+            selectedOptions.forEach { (label, type, amount) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(label, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    Text(String.format(Locale.US, "AED %,.2f", amount), fontSize = 13.sp)
+                    IconButton(onClick = { expenseType = type; showExpense = true }) {
+                        Icon(Icons.Default.Add, contentDescription = "Record $label")
+                    }
+                }
             }
             if (summary.otherExpenses != 0.0) SummaryLine("Legacy expenses", summary.otherExpenses)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
