@@ -258,13 +258,14 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
         }
     }
     var dayFilter by remember { mutableStateOf("All") }
+    var assignDay by remember { mutableStateOf<String?>(null) }
     var editArea by remember { mutableStateOf<ShopRecord?>(null) }
     val shops = remember(query, refresh, dayFilter) { database.searchShops(query).filter { dayFilter == "All" || (dayFilter == "Monday pending" && it.totalDue - it.collection > 0.005) || (dayFilter == "Unassigned" && it.collectionDay.isBlank()) || it.collectionDay == dayFilter }.sortedWith(compareBy({ it.collectionDay }, { it.area }, { it.shopName })) }
     Spacer(Modifier.height(22.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Shops", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("${shops.size} shops in your records", color = Color.Gray, fontSize = 12.sp)
+            Text("${shops.size} shops in this view", color = Color.Gray, fontSize = 12.sp)
         }
         Button(onClick = { showAdd = true }, colors = ButtonDefaults.buttonColors(containerColor = theme.accent)) {
             Icon(Icons.Default.Add, contentDescription = null)
@@ -286,6 +287,43 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
             FilterChip(selected = dayFilter == day, onClick = { dayFilter = day }, label = { Text(day) })
         }
     }
+    if (dayFilter in listOf("Friday", "Saturday", "Sunday")) {
+        OutlinedButton(onClick = { assignDay = dayFilter }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Add, null)
+            Text("Select shops for $dayFilter")
+        }
+    }
+    assignDay?.let { target ->
+        var search by remember(target) { mutableStateOf("") }
+        var area by remember(target) { mutableStateOf("") }
+        val selected = remember(target) { mutableStateListOf<String>() }
+        val candidates = remember(search, refresh, target) { database.searchShops(search).filter { it.collectionDay.isBlank() } }
+        AlertDialog(onDismissRequest = { assignDay = null }, title = { Text("Select shops for $target") }, text = {
+            Column {
+                OutlinedTextField(search, { search = it }, label = { Text("Search shop or POS") }, singleLine = true)
+                OutlinedTextField(area, { area = it }, label = { Text("Area name for selected shops") }, singleLine = true)
+                Text("${selected.size} selected • Unassigned shops only", fontSize = 12.sp)
+                LazyColumn(Modifier.heightIn(max = 260.dp)) {
+                    items(candidates, key = { it.posId }) { shop ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(shop.posId in selected, { if (it) selected.add(shop.posId) else selected.remove(shop.posId) })
+                            Column(Modifier.weight(1f)) {
+                                Text(shop.shopName, fontSize = 13.sp)
+                                Text("POS ${shop.posId}", fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(enabled = selected.isNotEmpty() && area.isNotBlank(), onClick = {
+            try {
+                selected.forEach { database.updateShopArea(it, area.trim(), target) }
+                message = "${selected.size} shops assigned to $target"
+            } catch (e: Exception) { message = e.message ?: "Assignment incomplete; check saved shops" }
+            refresh++
+            assignDay = null
+        }) { Text("Assign shops") } }, dismissButton = { TextButton(onClick = { assignDay = null }) { Text("Cancel") } })
+    }
     if (message.isNotBlank()) {
         Text(message, color = theme.accent, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     }
@@ -295,8 +333,8 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
             Column(Modifier.padding(20.dp)) {
                 Icon(Icons.Default.Storefront, contentDescription = null, tint = theme.accent)
                 Spacer(Modifier.height(8.dp))
-                Text(if (query.isBlank()) "No shops added yet" else "No matching shops", fontWeight = FontWeight.Bold)
-                Text("Add a shop now, or import your weekly shop file when the importer is ready.", color = Color.Gray, fontSize = 12.sp)
+                Text(if (query.isNotBlank()) "No matching shops" else if (dayFilter == "All") "No shops added yet" else "No shops in $dayFilter", fontWeight = FontWeight.Bold)
+                Text(if (dayFilter in listOf("Friday", "Saturday", "Sunday")) "Use Select shops to assign existing shops to this day." else "Add a shop or import your weekly Excel file.", color = Color.Gray, fontSize = 12.sp)
             }
         }
     } else {
