@@ -201,11 +201,18 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
         }
     }
     Spacer(Modifier.height(22.dp))
-    Text("QUICK ACTIONS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-    Spacer(Modifier.height(10.dp))
-    ActionTile("Manage shops", "Search and add shops using POS ID", Icons.Default.Store, theme) { onNavigate("Shops") }
-    ActionTile("Record collection", "Add a shop payment", Icons.Default.AddCard, theme) { onNavigate("Payments") }
-    ActionTile("Daily report", "Review and share today's summary", Icons.Default.Description, theme) { onNavigate("Reports") }
+    Text("Quick actions", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Triple("Collect", Icons.Default.AddCard, "Payments"), Triple("Shops", Icons.Default.Store, "Shops"), Triple("Reports", Icons.Default.Description, "Reports")).forEachIndexed { index, action ->
+            Surface(modifier = Modifier.weight(1f).clickable { onNavigate(action.third) }, shape = RoundedCornerShape(24.dp), color = if (index == 0) theme.accent else theme.panel) {
+                Column(Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(action.second, null, tint = if (index == 0) Color(0xFF08090C) else theme.accent)
+                    Text(action.first, fontSize = 12.sp, color = if (index == 0) Color(0xFF08090C) else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
     Spacer(Modifier.height(18.dp))
     ShortagePanel(database, theme)
     WeeklyClosingPanel(database, theme) { refresh++ }
