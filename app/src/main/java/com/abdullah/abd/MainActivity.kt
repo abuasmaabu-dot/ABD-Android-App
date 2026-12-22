@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdullah.abd.data.AbdDatabase
@@ -277,19 +279,20 @@ private fun SimpleScreen(title: String, description: String) {
     Text(description, color = Color.Gray)
 }
 
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private fun appFontFamily(index: Int): FontFamily = when (index) {
     1 -> FontFamily(
-        Font(R.font.alegreya_variable, FontWeight.Normal),
-        Font(R.font.alegreya_variable, FontWeight.Medium),
-        Font(R.font.alegreya_variable, FontWeight.Bold),
-        Font(R.font.alegreya_variable, FontWeight.ExtraBold)
+        Font(R.font.alegreya_variable, weight = FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+        Font(R.font.alegreya_variable, weight = FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+        Font(R.font.alegreya_variable, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+        Font(R.font.alegreya_variable, weight = FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800)))
     )
     2 -> FontFamily.Default
     else -> FontFamily(
-        Font(R.font.nunito_variable, FontWeight.Normal),
-        Font(R.font.nunito_variable, FontWeight.Medium),
-        Font(R.font.nunito_variable, FontWeight.Bold),
-        Font(R.font.nunito_variable, FontWeight.ExtraBold)
+        Font(R.font.nunito_variable, weight = FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+        Font(R.font.nunito_variable, weight = FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+        Font(R.font.nunito_variable, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+        Font(R.font.nunito_variable, weight = FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800)))
     )
 }
 
@@ -326,7 +329,7 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     fontNames.forEachIndexed { index, fontName ->
         Card(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { onFontSelect(index) }, colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(13.dp)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(fontName, Modifier.weight(1f), fontFamily = appFontFamily(index), fontSize = 16.sp)
+                Text(fontName, Modifier.weight(1f), fontFamily = appFontFamily(index), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 if (selectedFont == index) Icon(Icons.Default.CheckCircle, null, tint = theme.accent)
             }
         }
