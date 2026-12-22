@@ -119,9 +119,10 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         counts: Map<Int, Int>,
         receiptText: String = ""
     ): Long {
-        require(totalAmount >= 0 && submittedAmount >= 0) { "Amounts cannot be negative" }
+        require(totalAmount.isFinite() && submittedAmount.isFinite() && totalAmount >= 0 && submittedAmount >= 0) { "Amounts cannot be negative" }
         val allowed = listOf(5, 10, 20, 50, 100, 200, 500, 1000)
         require(counts.all { it.key in allowed && it.value >= 0 }) { "Invalid denomination count" }
+        require(kotlin.math.abs(counts.entries.sumOf { it.key * it.value.toDouble() } - submittedAmount) < 0.005) { "Submitted cash must match denomination total" }
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -216,12 +217,13 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     fun recordCollection(posId: String, amount: Double, commission: Double = 0.0, note: String = "") {
-        require(amount > 0.0) { "Collection must be greater than zero" }
-        require(commission >= 0.0 && commission <= amount) { "Commission must be between zero and collection" }
+        require(amount.isFinite() && amount != 0.0) { "Enter a nonzero collection or credit payout" }
+        require(commission.isFinite() && commission >= 0.0 && commission <= amount.coerceAtLeast(0.0)) { "Commission must be between zero and collection" }
         val db = writableDatabase
         db.beginTransaction()
         try {
             val shop = getShop(posId) ?: error("Shop not found")
+            if (amount < 0) require(shop.totalDue - shop.collection < 0 && amount >= shop.totalDue - shop.collection - 0.000001) { "Payout exceeds remaining shop credit" }
             db.insertOrThrow("payments", null, ContentValues().apply {
                 put("pos_id", posId); put("amount", amount); put("paid_at", now()); put("note", note)
             })
@@ -238,7 +240,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     fun recordExpense(posId: String?, amount: Double, note: String = "", category: String = "Other") {
-        require(amount > 0.0) { "Expense must be greater than zero" }
+        require(amount.isFinite() && amount > 0.0) { "Expense must be greater than zero" }
         if (!posId.isNullOrBlank()) require(getShop(posId) != null) { "Shop not found" }
         writableDatabase.insertOrThrow("expenses", null, ContentValues().apply {
             put("pos_id", posId); put("amount", amount); put("spent_at", now()); put("note", note); put("category", category)
