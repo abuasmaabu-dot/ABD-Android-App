@@ -129,6 +129,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     val database = remember { AbdDatabase(context.applicationContext) }
     var refresh by remember { mutableIntStateOf(0) }
     val shops = remember(refresh) { database.allShops() }
+    WeeklyClosingPanel(database, theme) { refresh++ }
     val totalDue = shops.sumOf { it.totalDue }
     val collected = shops.sumOf { it.collection }
     val expenses = shops.sumOf { it.expense }
@@ -549,4 +550,50 @@ private fun Modifier.dashboardGraphic(index: Int, intensity: Int): Modifier = dr
             }
         }
     }
+}
+
+
+@Composable
+private fun WeeklyClosingPanel(database: AbdDatabase, theme: AppTheme, onChanged: () -> Unit) {
+    var revision by remember { mutableIntStateOf(0) }
+    val week = remember(revision) { database.activeWeek() }
+    val closed = remember(revision) { database.isActiveWeekClosed() }
+    var showReview by remember { mutableStateOf(false) }
+    var showReopen by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    Card(Modifier.fillMaxWidth().padding(top = 12.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+        Column(Modifier.padding(14.dp)) {
+            Text("WEEKLY CLOSING", fontWeight = FontWeight.Bold)
+            Text(week?.let { "$it to ${java.time.LocalDate.parse(it).plusDays(6)}" } ?: "Import weekly Excel to start")
+            Text(if (week == null) "No active week" else if (closed) "Closed" else "Open")
+            if (week != null) Button(onClick = { if (closed) showReopen = true else showReview = true }) { Text(if (closed) "Reopen week" else "Review and close week") }
+            if (message.isNotBlank()) Text(message, fontSize = 12.sp)
+        }
+    }
+    if (showReview) {
+        val checks = listOf("Friday collections reviewed", "Saturday collections reviewed", "Sunday collections reviewed", "Monday pending collections reviewed", "Bonus commission and expenses checked", "Cash submissions and denominations checked", "Pending shop reasons and remarks reviewed", "Outstanding cash shortages reviewed", "Weekly reports reviewed", "Backup saved")
+        val checked = remember { mutableStateListOf<Boolean>().apply { repeat(checks.size) { add(false) } } }
+        AlertDialog(onDismissRequest = { showReview = false }, title = { Text("Weekly review checklist") }, text = {
+            Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                Text("Confirm each item manually. This checklist does not automatically verify your records.", fontSize = 12.sp)
+                checks.forEachIndexed { index, label ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked[index], { checked[index] = it })
+                        Text(label, Modifier.weight(1f), fontSize = 13.sp)
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(enabled = checked.all { it }, onClick = {
+            try { database.closeActiveWeek(true); revision++; onChanged(); message = "Week closed and archived" }
+            catch (e: Exception) { message = e.message ?: "Closing failed" }
+            showReview = false
+        }) { Text("Confirm closing") } }, dismissButton = { TextButton(onClick = { showReview = false }) { Text("Cancel") } })
+    }
+    if (showReopen) AlertDialog(onDismissRequest = { showReopen = false }, title = { Text("Reopen accounting week?") }, text = { Text("Existing records will be preserved. Review and close the week again after corrections.") }, confirmButton = {
+        TextButton(onClick = {
+            try { database.reopenActiveWeek(); revision++; onChanged(); message = "Week reopened" }
+            catch (e: Exception) { message = e.message ?: "Unable to reopen" }
+            showReopen = false
+        }) { Text("Reopen") }
+    }, dismissButton = { TextButton(onClick = { showReopen = false }) { Text("Cancel") } })
 }
