@@ -1,6 +1,8 @@
 package com.abdullah.abd
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,6 +33,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
         database.dailySummary(date)
     }
 
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
     Spacer(Modifier.height(22.dp))
     Text("PAYMENT CENTRE", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = theme.accent)
     Text("Payments", fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
@@ -78,8 +81,8 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
         Text("Add shops first in the Shops tab to record collections.", color = androidx.compose.ui.graphics.Color.Gray, modifier = Modifier.padding(top = 16.dp))
     } else {
         Text("SHOP BALANCES", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.6.sp, color = theme.accent, modifier = Modifier.padding(top = 20.dp, bottom = 9.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-            items(shops, key = { it.posId }) { shop ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 16.dp)) {
+            shops.forEach { shop ->
                 Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text(shop.shopName, fontWeight = FontWeight.SemiBold)
@@ -91,6 +94,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
         }
     }
 
+    }
     if (showCollection) {
         CollectionDialog(shops, theme, onDismiss = { showCollection = false }, onSave = { pos, amount, commission, note ->
             try {
@@ -152,8 +156,8 @@ private fun CollectionDialog(
                         }
                     }
                 }
-                OutlinedTextField(amount, { amount = it }, label = { Text("Collection amount (AED)") }, singleLine = true)
-                OutlinedTextField(commission, { commission = it }, label = { Text("Special commission (AED)") }, singleLine = true)
+                OutlinedTextField(amount, { amount = it }, label = { Text("Collection / negative credit payout (AED)") }, singleLine = true)
+                OutlinedTextField(commission, { commission = it }, label = { Text("Bonus commission (AED)") }, singleLine = true)
                 OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, singleLine = true)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             }
@@ -164,8 +168,8 @@ private fun CollectionDialog(
                 val c = commission.toDoubleOrNull()
                 when {
                     selected.isBlank() -> error = "Select a shop."
-                    a == null || a <= 0 -> error = "Enter a valid collection amount."
-                    c == null || c < 0 || c > a -> error = "Commission must be between zero and collection."
+                    a == null || !a.isFinite() || a == 0.0 -> error = "Enter a nonzero amount."
+                    c == null || !c.isFinite() || c < 0 || c > a.coerceAtLeast(0.0) -> error = "Commission must be between zero and collection."
                     else -> onSave(selected, a, c, note)
                 }
             }) { Text("Save", color = theme.accent) }
@@ -185,7 +189,7 @@ private fun ExpenseDialog(
     var expanded by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Other") }
+    var category by remember { mutableStateOf("Wi-Fi") }
     var categoryExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     AlertDialog(
@@ -222,7 +226,7 @@ private fun ExpenseDialog(
         confirmButton = {
             TextButton(onClick = {
                 val a = amount.toDoubleOrNull()
-                if (a == null || a <= 0) error = "Enter a valid expense amount."
+                if (a == null || !a.isFinite() || a <= 0) error = "Enter a valid expense amount."
                 else onSave(selected.ifBlank { null }, a, note, category)
             }) { Text("Save", color = theme.accent) }
         },
