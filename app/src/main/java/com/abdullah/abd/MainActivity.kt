@@ -136,13 +136,19 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     val collected = shops.sumOf { it.collection }
     val expenses = shops.sumOf { it.expense }
     val pending = shops.sumOf { (it.totalDue - it.collection).coerceAtLeast(0.0) }
-    Spacer(Modifier.height(22.dp))
-    Text("ABD COLLECTS", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
-    Text("COLLECTION MANAGEMENT", fontSize = 11.sp, letterSpacing = 2.sp, color = Color.Gray)
-    Spacer(Modifier.height(24.dp))
-    Text("Good day, ABDULLAH", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("Your collection overview", color = Color.Gray, fontSize = 13.sp)
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("ABD COLLECTS", fontSize = 13.sp, letterSpacing = 2.sp, color = theme.accent)
+            Spacer(Modifier.height(6.dp))
+            Text("Hello, Abdullah", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Text(database.activeWeek()?.let { "Week of $it" } ?: "Collection overview", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+        }
+        Surface(shape = RoundedCornerShape(18.dp), color = theme.panel, modifier = Modifier.size(48.dp).clickable { onNavigate("Settings") }) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Settings, "Settings", tint = theme.accent) }
+        }
+    }
+    Spacer(Modifier.height(18.dp))
     if (compact) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
             Column(Modifier.padding(12.dp)) {
@@ -157,7 +163,12 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
         }
     } else {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
-        Column(Modifier.fillMaxWidth().background(Brush.radialGradient(listOf(theme.accent.copy(alpha = if (theme.name == "Minimal White") 0.12f else 0.38f), theme.panel, theme.background), center = Offset(40f, 0f), radius = 950f)).padding(22.dp)) {
+        Column(Modifier.fillMaxWidth().background(Brush.radialGradient(listOf(theme.accent.copy(alpha = if (theme.name == "Minimal White") 0.12f else 0.38f), theme.panel, theme.background), center = Offset(40f, 0f), radius = 950f)).drawBehind {
+                val tint = theme.accent
+                for (i in 0..5) {
+                    drawCircle(tint.copy(alpha = 0.035f + i * 0.008f), radius = size.width * (0.32f + i * 0.065f), center = Offset(size.width * 1.02f, size.height * 0.08f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+                }
+            }.padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("WEEKLY TOTAL DUE", fontSize = 11.sp, letterSpacing = 1.5.sp)
                 Spacer(Modifier.weight(1f))
@@ -214,6 +225,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
         }
     }
     Spacer(Modifier.height(18.dp))
+    Text("Account management", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     ShortagePanel(database, theme)
     WeeklyClosingPanel(database, theme) { refresh++ }
     Spacer(Modifier.height(20.dp))
