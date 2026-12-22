@@ -48,26 +48,27 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
             SummaryLine("Total collection", summary.collections, true, true)
             SummaryLine("Bonus commission", summary.commissions, true, true)
             SummaryLine("EXPENSES", summary.expenses, true, true)
-            Text("Add expense", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            var expenseMenuExpanded by remember { mutableStateOf(false) }
             val expenseOptions = listOf(
-                Triple("Wi-Fi", "Wi-Fi", summary.wifiExpenses),
-                Triple("Petrol", "Petrol", summary.petrolExpenses),
-                Triple("Parking", "Parking", summary.parkingExpenses),
-                Triple("Promoters Salary", "Promoters Salary", summary.promotersSalary),
-                Triple("Promoters Commission", "Promoters Commission", summary.promotersCommission)
+                Triple("Wi-Fi expenses", "Wi-Fi", summary.wifiExpenses),
+                Triple("Petrol expenses", "Petrol", summary.petrolExpenses),
+                Triple("Parking expenses", "Parking", summary.parkingExpenses),
+                Triple("Promoters salary", "Promoters Salary", summary.promotersSalary),
+                Triple("Promoters commission", "Promoters Commission", summary.promotersCommission)
             )
-            expenseOptions.chunked(2).forEach { options ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    options.forEach { (label, type, amount) ->
-                        FilterChip(
-                            selected = amount != 0.0,
-                            onClick = { expenseType = type; showExpense = true },
-                            label = { Text(label, fontSize = 12.sp) },
-                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = "Add expense", modifier = Modifier.size(16.dp)) },
-                            modifier = Modifier.weight(1f)
+            Box {
+                OutlinedButton(onClick = { expenseMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Expense categories", modifier = Modifier.weight(1f))
+                    Text("▾")
+                }
+                DropdownMenu(expanded = expenseMenuExpanded, onDismissRequest = { expenseMenuExpanded = false }) {
+                    expenseOptions.forEach { (label, type, amount) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                            onClick = { expenseMenuExpanded = false; expenseType = type; showExpense = true }
                         )
                     }
-                    if (options.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             expenseOptions.filter { it.third != 0.0 }.forEach { (label, _, amount) ->
