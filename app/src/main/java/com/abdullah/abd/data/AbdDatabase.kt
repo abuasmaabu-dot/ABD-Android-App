@@ -34,7 +34,7 @@ data class DailySummary(
     val pendingBalance: Double
 )
 
-class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 4) {
+class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE shops (
@@ -83,6 +83,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         db.execSQL("CREATE INDEX expenses_date_idx ON expenses(spent_at)")
         db.execSQL("CREATE INDEX commissions_date_idx ON commissions(recorded_at)")
         createSubmissionTables(db)
+        createWeeklyTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -90,10 +91,55 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
             db.execSQL("ALTER TABLE expenses ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'")
         }
         if (oldVersion < 3) createSubmissionTables(db)
+        if (oldVersion < 5) createWeeklyTables(db)
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE shops ADD COLUMN area TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE shops ADD COLUMN collection_day TEXT NOT NULL DEFAULT ''")
         }
+    }
+
+    private fun createWeeklyTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS accounting_weeks (week_start TEXT PRIMARY KEY, closed INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS active_week (id INTEGER PRIMARY KEY CHECK(id = 1), week_start TEXT NOT NULL)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS weekly_shop_archive (
+            week_start TEXT NOT NULL, pos_id TEXT NOT NULL, shop_name TEXT NOT NULL,
+            bind_with TEXT NOT NULL, total_due REAL NOT NULL, collection REAL NOT NULL,
+            expense REAL NOT NULL, area TEXT NOT NULL, collection_day TEXT NOT NULL,
+            PRIMARY KEY(week_start, pos_id))""")
+    }
+
+    fun activeWeek(): String? = readableDatabase.rawQuery("SELECT week_start FROM active_week WHERE id = 1", null).use {
+        if (it.moveToFirst()) it.getString(0) else null
+    }
+
+    // Explicit weekly import only. Never add old pending to the authoritative Excel due.
+    fun importWeeklyShops(weekStart: String, rows: List<ShopRecord>): Int {
+        val date = java.time.LocalDate.parse(weekStart)
+        require(date.dayOfWeek == java.time.DayOfWeek.FRIDAY) { "Accounting week must start Friday" }
+        require(rows.isNotEmpty() && rows.all { it.posId.isNotBlank() && it.shopName.isNotBlank() && it.totalDue.isFinite() }) { "Invalid import rows" }
+        require(rows.map { it.posId.trim() }.distinct().size == rows.size) { "Duplicate POS IDs" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val previous = activeWeek()
+            require(previous == null || weekStart >= previous) { "Cannot import an older week into current balances" }
+            if (previous == null) {
+                require(allShops().none { it.collection != 0.0 || it.expense != 0.0 }) { "Existing transactions require initial week reconciliation" }
+            }
+            if (previous != null && previous != weekStart) {
+                val closed = db.rawQuery("SELECT closed FROM accounting_weeks WHERE week_start = ?", arrayOf(previous)).use { it.moveToFirst() && it.getInt(0) == 1 }
+                require(closed) { "Close the previous week before importing a new week" }
+                db.execSQL("INSERT OR REPLACE INTO weekly_shop_archive SELECT ?, pos_id, shop_name, bind_with, total_due, collection, expense, area, collection_day FROM shops", arrayOf(previous))
+                db.execSQL("UPDATE shops SET total_due = 0, collection = 0, expense = 0")
+            }
+            db.execSQL("INSERT OR IGNORE INTO accounting_weeks(week_start) VALUES(?)", arrayOf(weekStart))
+            val closed = db.rawQuery("SELECT closed FROM accounting_weeks WHERE week_start = ?", arrayOf(weekStart)).use { it.moveToFirst() && it.getInt(0) == 1 }
+            require(!closed) { "Week is closed" }
+            rows.forEach { upsertImportedShop(it.copy(bindWith = "ABDULLAH", collection = 0.0, expense = 0.0)) }
+            db.execSQL("INSERT OR REPLACE INTO active_week(id, week_start) VALUES(1, ?)", arrayOf(weekStart))
+            db.setTransactionSuccessful()
+            return rows.size
+        } finally { db.endTransaction() }
     }
 
     private fun createSubmissionTables(db: SQLiteDatabase) {
