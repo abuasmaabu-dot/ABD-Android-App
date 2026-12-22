@@ -48,21 +48,30 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
             SummaryLine("Total collection", summary.collections, true, true)
             SummaryLine("Bonus commission", summary.commissions, true, true)
             SummaryLine("EXPENSES", summary.expenses, true, true)
-            Text("Select expense type to record", fontSize = 12.sp)
-            listOf(
-                Triple("Wi-Fi expenses", "Wi-Fi", summary.wifiExpenses),
-                Triple("Petrol expenses", "Petrol", summary.petrolExpenses),
-                Triple("Parking expenses", "Parking", summary.parkingExpenses),
-                Triple("Promoters salary", "Promoters Salary", summary.promotersSalary),
-                Triple("Promoters commission", "Promoters Commission", summary.promotersCommission)
-            ).forEach { (label, type, amount) ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    TextButton(onClick = { expenseType = type; showExpense = true }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
-                        Text(label, modifier = Modifier.fillMaxWidth(), fontSize = 13.sp)
+            Text("Add expense", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            val expenseOptions = listOf(
+                Triple("Wi-Fi", "Wi-Fi", summary.wifiExpenses),
+                Triple("Petrol", "Petrol", summary.petrolExpenses),
+                Triple("Parking", "Parking", summary.parkingExpenses),
+                Triple("Promoters Salary", "Promoters Salary", summary.promotersSalary),
+                Triple("Promoters Commission", "Promoters Commission", summary.promotersCommission)
+            )
+            expenseOptions.chunked(2).forEach { options ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    options.forEach { (label, type, amount) ->
+                        FilterChip(
+                            selected = amount != 0.0,
+                            onClick = { expenseType = type; showExpense = true },
+                            label = { Text(label, fontSize = 12.sp) },
+                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = "Add expense", modifier = Modifier.size(16.dp)) },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                    if (amount != 0.0) Text(String.format(Locale.US, "AED %,.2f", amount), fontSize = 13.sp)
-                    else Icon(Icons.Default.Add, contentDescription = "Add expense", tint = theme.accent)
+                    if (options.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+            expenseOptions.filter { it.third != 0.0 }.forEach { (label, _, amount) ->
+                SummaryLine(label, amount)
             }
             if (summary.otherExpenses != 0.0) SummaryLine("Legacy expenses", summary.otherExpenses)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
