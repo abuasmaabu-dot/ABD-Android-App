@@ -34,7 +34,7 @@ data class DailySummary(
     val pendingBalance: Double
 )
 
-class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 6) {
+class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 7) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE shops (
@@ -85,6 +85,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         createSubmissionTables(db)
         createWeeklyTables(db)
         createShortageTables(db)
+        createExpenseCategories(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -94,6 +95,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         if (oldVersion < 3) createSubmissionTables(db)
         if (oldVersion < 5) createWeeklyTables(db)
         if (oldVersion < 6) createShortageTables(db)
+        if (oldVersion < 7) createExpenseCategories(db)
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE shops ADD COLUMN area TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE shops ADD COLUMN collection_day TEXT NOT NULL DEFAULT ''")
@@ -374,6 +376,41 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         } finally {
             db.endTransaction()
         }
+    }
+
+    private fun createExpenseCategories(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS expense_categories (name TEXT PRIMARY KEY COLLATE NOCASE, active INTEGER NOT NULL DEFAULT 1)")
+        listOf("Wi-Fi", "Petrol", "Parking", "Promoters Salary", "Promoters Commission").forEach {
+            db.execSQL("INSERT OR IGNORE INTO expense_categories(name) VALUES (?)", arrayOf(it))
+        }
+        db.execSQL("INSERT OR IGNORE INTO expense_categories(name) SELECT DISTINCT category FROM expenses WHERE category <> 'Other' AND trim(category) <> ''")
+    }
+
+    fun expenseCategories(includeInactive: Boolean = false): List<String> {
+        val names = mutableListOf<String>()
+        readableDatabase.rawQuery("SELECT name FROM expense_categories " + (if (includeInactive) "" else "WHERE active=1 ") + "ORDER BY rowid", null).use {
+            while (it.moveToNext()) names.add(it.getString(0))
+        }
+        return names
+    }
+
+    fun addExpenseCategory(name: String) {
+        val clean = name.trim()
+        require(clean.isNotEmpty() && clean.length <= 60 && clean.none { it.isISOControl() } && !clean.equals("Other", true)) { "Enter a valid category name (up to 60 characters)" }
+        require(expenseCategories(true).none { it.equals(clean, true) }) { "Category already exists" }
+        writableDatabase.insertOrThrow("expense_categories", null, ContentValues().apply { put("name", clean) })
+    }
+
+    fun setExpenseCategoryActive(name: String, active: Boolean) {
+        writableDatabase.update("expense_categories", ContentValues().apply { put("active", if (active) 1 else 0) }, "name = ?", arrayOf(name))
+    }
+
+    fun expenseBreakdown(date: String): List<Pair<String, Double>> {
+        val result = mutableListOf<Pair<String, Double>>()
+        readableDatabase.rawQuery("SELECT category, SUM(amount) FROM expenses WHERE substr(spent_at,1,10)=? GROUP BY category ORDER BY category COLLATE NOCASE", arrayOf(date)).use {
+            while (it.moveToNext()) result.add(it.getString(0) to it.getDouble(1))
+        }
+        return result
     }
 
     fun recordExpense(posId: String?, amount: Double, note: String = "", category: String = "Other") {
