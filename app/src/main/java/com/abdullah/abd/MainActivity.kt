@@ -80,6 +80,7 @@ private fun AbdApp() {
     var typeStyle by remember { mutableIntStateOf(preferences.getInt("type_style", 1).coerceIn(0, 3)) }
     var graphic by remember { mutableIntStateOf(preferences.getInt("dashboard_graphic", 0).coerceIn(0, 20)) }
     var intensity by remember { mutableIntStateOf(preferences.getInt("graphic_intensity", 30).coerceIn(0, 100)) }
+    var compactDashboard by remember { mutableStateOf(preferences.getBoolean("compact_dashboard", false)) }
     val deviceDensity = LocalDensity.current
     val theme = themes[selectedTheme]
     val appFont = appFontFamily(selectedFont)
@@ -108,11 +109,11 @@ private fun AbdApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 when (selectedTab) {
-                    "Home" -> Column(Modifier.weight(1f).fillMaxWidth().dashboardGraphic(graphic, intensity).verticalScroll(rememberScrollState())) { HomeScreen(theme) { selectedTab = it } }
+                    "Home" -> Column(Modifier.weight(1f).fillMaxWidth().dashboardGraphic(graphic, intensity).verticalScroll(rememberScrollState())) { HomeScreen(theme, compactDashboard) { selectedTab = it } }
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
                     "Reports" -> ReportsScreen(database, theme)
-                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
+                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, compactDashboard, { compactDashboard = it; preferences.edit().putBoolean("compact_dashboard", it).apply() }, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
                 }
             }
         }
@@ -121,7 +122,7 @@ private fun AbdApp() {
 }
 
 @Composable
-private fun HomeScreen(theme: AppTheme, onNavigate: (String) -> Unit) {
+private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val database = remember { AbdDatabase(context.applicationContext) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -137,6 +138,19 @@ private fun HomeScreen(theme: AppTheme, onNavigate: (String) -> Unit) {
     Text("Good day, ABDULLAH", fontSize = 20.sp, fontWeight = FontWeight.Bold)
     Text("Your collection overview", color = Color.Gray, fontSize = 13.sp)
     Spacer(Modifier.height(20.dp))
+    if (compact) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+            Column(Modifier.padding(12.dp)) {
+                listOf("TOTAL DUE" to totalDue, "COLLECTED" to collected, "EXPENSES" to expenses, "PENDING" to pending).forEachIndexed { index, item ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(vertical = 7.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.first, Modifier.weight(1f), fontSize = 12.sp)
+                        Text(money(item.second), fontWeight = FontWeight.Bold, color = theme.accent)
+                    }
+                }
+            }
+        }
+    } else {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         MetricCard("TOTAL DUE", money(totalDue), Modifier.weight(1f), theme)
         MetricCard("COLLECTED", money(collected), Modifier.weight(1f), theme)
@@ -145,6 +159,24 @@ private fun HomeScreen(theme: AppTheme, onNavigate: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         MetricCard("EXPENSES", money(expenses), Modifier.weight(1f), theme)
         MetricCard("PENDING", money(pending), Modifier.weight(1f), theme)
+    }
+    }
+    Spacer(Modifier.height(14.dp))
+    val paid = shops.count { it.totalDue > 0 && it.collection >= it.totalDue }
+    val partial = shops.count { it.totalDue > 0 && it.collection > 0 && it.collection < it.totalDue }
+    val unpaid = shops.count { it.totalDue > 0 && it.collection <= 0 }
+    val positiveDue = shops.sumOf { it.totalDue.coerceAtLeast(0.0) }
+    val recovered = shops.sumOf { it.collection.coerceIn(0.0, it.totalDue.coerceAtLeast(0.0)) }
+    val progress = if (positiveDue > 0) (recovered / positiveDue).toFloat().coerceIn(0f, 1f) else 0f
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+        Column(Modifier.padding(14.dp)) {
+            Text("COLLECTION PROGRESS", fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = theme.accent)
+            Text("${(progress * 100).roundToInt()}% of positive balances collected")
+            Text("Paid $paid  |  Partial $partial  |  Unpaid $unpaid", fontSize = 12.sp)
+            Text("Registered shops: ${shops.size}", fontSize = 12.sp)
+        }
     }
     Spacer(Modifier.height(22.dp))
     Text("QUICK ACTIONS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -361,7 +393,7 @@ private fun appTypography(family: FontFamily, style: Int): Typography {
 }
 
 @Composable
-private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, fontPercent: Int, graphic: Int, intensity: Int, onGraphic: (Int) -> Unit, onIntensity: (Int) -> Unit, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
+private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, compactDashboard: Boolean, onCompactDashboard: (Boolean) -> Unit, fontPercent: Int, graphic: Int, intensity: Int, onGraphic: (Int) -> Unit, onIntensity: (Int) -> Unit, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
     Spacer(Modifier.height(26.dp))
     Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("Choose your interface style and typography", color = Color.Gray)
@@ -388,6 +420,13 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
         }
     }
     Spacer(Modifier.height(22.dp))
+    Text("DASHBOARD LAYOUT", fontWeight = FontWeight.Bold)
+    listOf("Premium Balanced", "Compact Manager").forEachIndexed { index, name ->
+        Row(Modifier.fillMaxWidth().clickable { onCompactDashboard(index == 1) }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = compactDashboard == (index == 1), onClick = { onCompactDashboard(index == 1) })
+            Text(name)
+        }
+    }
     Text("DASHBOARD BACKGROUND", fontWeight = FontWeight.Bold)
     Text("Intensity: $intensity%")
     Slider(value = intensity.toFloat(), onValueChange = { onIntensity(it.roundToInt()) }, valueRange = 0f..100f)
