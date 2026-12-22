@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -96,7 +97,7 @@ private fun AbdApp() {
         Scaffold(
             containerColor = theme.background,
             bottomBar = {
-                NavigationBar(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), containerColor = theme.panel, tonalElevation = 0.dp) {
+                NavigationBar(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).then(Modifier.background(theme.panel, RoundedCornerShape(28.dp))).then(Modifier.clip(RoundedCornerShape(28.dp))), containerColor = theme.panel, tonalElevation = 0.dp) {
                     val tabs = listOf("Home", "Shops", "Payments", "Reports", "Settings")
                     val icons = listOf(Icons.Default.Home, Icons.Default.Store, Icons.Default.Payments, Icons.Default.Assessment, Icons.Default.Settings)
                     tabs.forEachIndexed { index, tab ->
@@ -156,7 +157,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
         }
     } else {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
-        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(theme.accent.copy(alpha = 0.28f), theme.panel, theme.background))).padding(22.dp)) {
+        Column(Modifier.fillMaxWidth().background(Brush.radialGradient(listOf(theme.accent.copy(alpha = if (theme.name == "Minimal White") 0.12f else 0.38f), theme.panel, theme.background), center = Offset(40f, 0f), radius = 950f)).padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("WEEKLY TOTAL DUE", fontSize = 11.sp, letterSpacing = 1.5.sp)
                 Spacer(Modifier.weight(1f))
@@ -184,14 +185,19 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     val positiveDue = shops.sumOf { it.totalDue.coerceAtLeast(0.0) }
     val recovered = shops.sumOf { it.collection.coerceIn(0.0, it.totalDue.coerceAtLeast(0.0)) }
     val progress = if (positiveDue > 0) (recovered / positiveDue).toFloat().coerceIn(0f, 1f) else 0f
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
-        Column(Modifier.padding(14.dp)) {
-            Text("COLLECTION PROGRESS", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = theme.accent)
-            Text("${(progress * 100).roundToInt()}% of positive balances collected")
-            Text("Paid $paid  |  Partial $partial  |  Unpaid $unpaid", fontSize = 12.sp)
-            Text("Registered shops: ${shops.size}", fontSize = 12.sp)
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Box(Modifier.size(94.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxSize(), color = theme.accent, trackColor = theme.accent.copy(alpha = 0.12f), strokeWidth = 8.dp)
+                Text("${(progress * 100).roundToInt()}%", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Collection progress", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Paid  $paid", color = if (theme.name == "Minimal White") Color(0xFF087A50) else Color(0xFF56E2A6), fontSize = 12.sp)
+                Text("Partial  $partial", fontSize = 12.sp)
+                Text("Unpaid  $unpaid", fontSize = 12.sp)
+                Text("${shops.size} registered shops", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+            }
         }
     }
     Spacer(Modifier.height(22.dp))
