@@ -89,13 +89,14 @@ private fun AbdApp() {
     CompositionLocalProvider(LocalDensity provides Density(deviceDensity.density, deviceDensity.fontScale * fontPercent / 100f)) {
     MaterialTheme(typography = appTypography(appFont, typeStyle), colorScheme = darkColorScheme(
         background = theme.background, surface = theme.panel, primary = theme.accent,
+        onPrimary = Color(0xFF08090C), secondaryContainer = theme.accent.copy(alpha = 0.18f), onSecondaryContainer = theme.accent,
         onBackground = if (selectedTheme == 2) Color(0xFF17202A) else Color.White,
         onSurface = if (selectedTheme == 2) Color(0xFF17202A) else Color.White
     )) {
         Scaffold(
             containerColor = theme.background,
             bottomBar = {
-                NavigationBar(containerColor = theme.panel) {
+                NavigationBar(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), containerColor = theme.panel, tonalElevation = 0.dp) {
                     val tabs = listOf("Home", "Shops", "Payments", "Reports", "Settings")
                     val icons = listOf(Icons.Default.Home, Icons.Default.Store, Icons.Default.Payments, Icons.Default.Assessment, Icons.Default.Settings)
                     tabs.forEachIndexed { index, tab ->
@@ -103,7 +104,8 @@ private fun AbdApp() {
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
                             icon = { Icon(icons[index], contentDescription = tab) },
-                            label = { Text(tab, fontSize = 10.sp) }
+                            label = { Text(tab, fontSize = 10.sp) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = theme.accent, selectedTextColor = theme.accent, indicatorColor = theme.accent.copy(alpha = 0.14f), unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
                         )
                     }
                 }
@@ -129,8 +131,6 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     val database = remember { AbdDatabase(context.applicationContext) }
     var refresh by remember { mutableIntStateOf(0) }
     val shops = remember(refresh) { database.allShops() }
-    WeeklyClosingPanel(database, theme) { refresh++ }
-    ShortagePanel(database, theme)
     val totalDue = shops.sumOf { it.totalDue }
     val collected = shops.sumOf { it.collection }
     val expenses = shops.sumOf { it.expense }
@@ -155,9 +155,21 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
             }
         }
     } else {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MetricCard("TOTAL DUE", money(totalDue), Modifier.weight(1f), theme)
-        MetricCard("COLLECTED", money(collected), Modifier.weight(1f), theme)
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(theme.accent.copy(alpha = 0.28f), theme.panel, theme.background))).padding(22.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("WEEKLY TOTAL DUE", fontSize = 11.sp, letterSpacing = 1.5.sp)
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Default.AccountBalanceWallet, null, tint = theme.accent)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(money(totalDue), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = theme.accent.copy(alpha = 0.25f))
+            Spacer(Modifier.height(12.dp))
+            Text("COLLECTED", fontSize = 11.sp, letterSpacing = 1.sp)
+            Text(money(collected), fontSize = 23.sp, color = if (theme.background == Color(0xFFF3F5F7)) Color(0xFF087A50) else Color(0xFF56E2A6))
+        }
     }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -188,6 +200,10 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     ActionTile("Manage shops", "Search and add shops using POS ID", Icons.Default.Store, theme) { onNavigate("Shops") }
     ActionTile("Record collection", "Add a shop payment", Icons.Default.AddCard, theme) { onNavigate("Payments") }
     ActionTile("Daily report", "Review and share today's summary", Icons.Default.Description, theme) { onNavigate("Reports") }
+    Spacer(Modifier.height(18.dp))
+    ShortagePanel(database, theme)
+    WeeklyClosingPanel(database, theme) { refresh++ }
+    Spacer(Modifier.height(20.dp))
 }
 
 @Composable
@@ -368,9 +384,9 @@ private fun money(value: Double): String = String.format(Locale.US, "AED %,.2f",
 private fun MetricCard(title: String, value: String, modifier: Modifier, theme: AppTheme) {
     Card(modifier, colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(15.dp)) {
-            Text(title, fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
+            Text(title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f), fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
-            Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = theme.accent)
+            Text(value, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
