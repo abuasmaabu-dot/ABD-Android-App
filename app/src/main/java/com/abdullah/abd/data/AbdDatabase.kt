@@ -34,7 +34,7 @@ data class DailySummary(
     val pendingBalance: Double
 )
 
-class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 5) {
+class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 6) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE shops (
@@ -84,6 +84,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         db.execSQL("CREATE INDEX commissions_date_idx ON commissions(recorded_at)")
         createSubmissionTables(db)
         createWeeklyTables(db)
+        createShortageTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -92,10 +93,56 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         }
         if (oldVersion < 3) createSubmissionTables(db)
         if (oldVersion < 5) createWeeklyTables(db)
+        if (oldVersion < 6) createShortageTables(db)
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE shops ADD COLUMN area TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE shops ADD COLUMN collection_day TEXT NOT NULL DEFAULT ''")
         }
+    }
+
+    data class OutstandingShortage(val submissionId: Long, val date: String, val original: Double, val settled: Double) {
+        val remaining: Double get() = (original - settled).coerceAtLeast(0.0)
+    }
+
+    private fun createShortageTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS shortage_settlements (id INTEGER PRIMARY KEY AUTOINCREMENT, shortage_id INTEGER NOT NULL, payment_submission_id INTEGER NOT NULL, amount REAL NOT NULL, settled_at TEXT NOT NULL, FOREIGN KEY(shortage_id) REFERENCES cash_submissions(id), FOREIGN KEY(payment_submission_id) REFERENCES cash_submissions(id))")
+    }
+
+    fun outstandingShortages(): List<OutstandingShortage> {
+        val result = mutableListOf<OutstandingShortage>()
+        readableDatabase.rawQuery("SELECT s.id, s.submitted_date, s.shortage, COALESCE(SUM(t.amount),0) FROM cash_submissions s LEFT JOIN shortage_settlements t ON t.shortage_id=s.id WHERE s.shortage > 0 GROUP BY s.id HAVING s.shortage-COALESCE(SUM(t.amount),0)>0.005 ORDER BY s.submitted_date,s.id", null).use {
+            while (it.moveToNext()) result.add(OutstandingShortage(it.getLong(0),it.getString(1),it.getDouble(2),it.getDouble(3)))
+        }
+        return result
+    }
+
+    fun allocateShortageSettlement(shortageId: Long, paymentSubmissionId: Long, amount: Double) {
+        requireOpenWeek()
+        require(amount.isFinite() && amount > 0 && shortageId != paymentSubmissionId) { "Invalid settlement" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val shortage = outstandingShortages().firstOrNull { it.submissionId == shortageId } ?: error("No outstanding shortage")
+            val available = db.rawQuery("SELECT s.submitted_date, s.submitted_amount-s.total_amount-COALESCE((SELECT SUM(amount) FROM shortage_settlements WHERE payment_submission_id=s.id),0) FROM cash_submissions s WHERE s.id=?", arrayOf(paymentSubmissionId.toString())).use {
+                require(it.moveToFirst()) { "Submission not found" }
+                require(it.getString(0) >= shortage.date) { "Settlement cannot precede shortage" }
+                it.getDouble(1)
+            }
+            require(amount <= shortage.remaining + 0.000001 && amount <= available + 0.000001) { "Settlement exceeds outstanding balance or actual extra submitted cash" }
+            db.insertOrThrow("shortage_settlements",null,ContentValues().apply {
+                put("shortage_id",shortageId); put("payment_submission_id",paymentSubmissionId); put("amount",amount); put("settled_at",now())
+            })
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    data class SettlementCash(val id: Long, val date: String, val available: Double)
+    fun availableSettlementCash(): List<SettlementCash> {
+        val result = mutableListOf<SettlementCash>()
+        readableDatabase.rawQuery("SELECT s.id,s.submitted_date,s.submitted_amount-s.total_amount-COALESCE((SELECT SUM(amount) FROM shortage_settlements WHERE payment_submission_id=s.id),0) AS available FROM cash_submissions s WHERE s.submitted_amount>s.total_amount ORDER BY s.submitted_date,s.id",null).use {
+            while(it.moveToNext()) if(it.getDouble(2)>0.005) result.add(SettlementCash(it.getLong(0),it.getString(1),it.getDouble(2)))
+        }
+        return result
     }
 
     private fun createWeeklyTables(db: SQLiteDatabase) {
