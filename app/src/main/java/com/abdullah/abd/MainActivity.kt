@@ -64,11 +64,12 @@ private fun AbdApp() {
     var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 7).coerceIn(themes.indices)) }
     var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 20).coerceIn(0, 20)) }
     var fontPercent by remember { mutableIntStateOf(preferences.getInt("font_percent", 100).coerceIn(85, 120)) }
+    var typeStyle by remember { mutableIntStateOf(preferences.getInt("type_style", 1).coerceIn(0, 3)) }
     val deviceDensity = LocalDensity.current
     val theme = themes[selectedTheme]
     val appFont = appFontFamily(selectedFont)
     CompositionLocalProvider(LocalDensity provides Density(deviceDensity.density, deviceDensity.fontScale * fontPercent / 100f)) {
-    MaterialTheme(typography = appTypography(appFont), colorScheme = darkColorScheme(
+    MaterialTheme(typography = appTypography(appFont, typeStyle), colorScheme = darkColorScheme(
         background = theme.background, surface = theme.panel, primary = theme.accent,
         onBackground = if (selectedTheme == 2) Color(0xFF17202A) else Color.White,
         onSurface = if (selectedTheme == 2) Color(0xFF17202A) else Color.White
@@ -96,7 +97,7 @@ private fun AbdApp() {
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
                     "Reports" -> ReportsScreen(database, theme)
-                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, fontPercent) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
+                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, fontPercent, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
                 }
             }
         }
@@ -321,29 +322,31 @@ private fun appFontFamily(index: Int): FontFamily = when (index) {
     )
 }
 
-private fun appTypography(family: FontFamily): Typography {
+private fun appTypography(family: FontFamily, style: Int): Typography {
+    val weight = if (style == 1 || style == 3) FontWeight.Bold else FontWeight.Normal
+    val slant = if (style >= 2) FontStyle.Italic else FontStyle.Normal
     val base = Typography()
     return base.copy(
-        displayLarge = base.displayLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        displayMedium = base.displayMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        displaySmall = base.displaySmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        headlineLarge = base.headlineLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        headlineMedium = base.headlineMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        titleLarge = base.titleLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        titleMedium = base.titleMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        titleSmall = base.titleSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        bodyLarge = base.bodyLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        bodyMedium = base.bodyMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        bodySmall = base.bodySmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        labelLarge = base.labelLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        labelMedium = base.labelMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
-        labelSmall = base.labelSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold)
+        displayLarge = base.displayLarge.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        displayMedium = base.displayMedium.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        displaySmall = base.displaySmall.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        titleLarge = base.titleLarge.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        titleMedium = base.titleMedium.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        titleSmall = base.titleSmall.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        bodySmall = base.bodySmall.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        labelLarge = base.labelLarge.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        labelMedium = base.labelMedium.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
+        labelSmall = base.labelSmall.copy(fontFamily = family, fontWeight = weight, fontStyle = slant)
     )
 }
 
 @Composable
-private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, fontPercent: Int, onFontPercent: (Int) -> Unit) {
+private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, fontPercent: Int, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
     Spacer(Modifier.height(26.dp))
     Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("Choose your interface style and typography", color = Color.Gray)
@@ -351,7 +354,14 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     Text("FONT SIZE: $fontPercent%", fontWeight = FontWeight.Bold)
     Slider(value = fontPercent.toFloat(), onValueChange = { onFontPercent(it.roundToInt()) }, valueRange = 85f..120f, steps = 34)
     TextButton(onClick = { onFontPercent(100) }) { Text("Reset to 100%") }
-    Text("FONT STYLE", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    Text("FONT STYLE", fontWeight = FontWeight.Bold)
+    listOf("Regular", "Bold", "Italic", "Bold Italic").forEachIndexed { index, label ->
+        Row(Modifier.fillMaxWidth().clickable { onTypeStyle(index) }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = typeStyle == index, onClick = { onTypeStyle(index) })
+            Text(label, fontWeight = if (index % 2 == 1) FontWeight.Bold else FontWeight.Normal, fontStyle = if (index >= 2) FontStyle.Italic else FontStyle.Normal)
+        }
+    }
+    Text("FONT FAMILY", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Spacer(Modifier.height(9.dp))
     val fontNames = listOf("Nunito", "Alegreya", "System Default", "Poppins", "Montserrat", "Inter", "Roboto", "Outfit", "Manrope", "Plus Jakarta Sans", "DM Sans", "Urbanist", "Sora", "Rubik", "Exo 2", "Rajdhani", "Barlow", "Oswald", "Lato", "Space Grotesk", "Lexend")
     fontNames.forEachIndexed { index, fontName ->
