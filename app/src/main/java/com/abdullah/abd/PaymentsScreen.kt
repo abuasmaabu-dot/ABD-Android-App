@@ -26,6 +26,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
     var refresh by remember { mutableIntStateOf(0) }
     var showCollection by remember { mutableStateOf(false) }
     var showExpense by remember { mutableStateOf(false) }
+    var expenseType by remember { mutableStateOf("Wi-Fi") }
     var message by remember { mutableStateOf("") }
     val shops = remember(refresh) { database.allShops() }
     val summary = remember(refresh) {
@@ -44,19 +45,29 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
         Column(Modifier.padding(16.dp)) {
             Text("TODAY'S OVERVIEW", fontWeight = FontWeight.Bold, color = theme.accent, fontSize = 11.sp, letterSpacing = 1.6.sp)
             Spacer(Modifier.height(7.dp))
-            Text("Your daily numbers", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(14.dp))
-            SummaryLine("Total collection", summary.collections)
-            SummaryLine("Bonus commission", summary.commissions)
-            SummaryLine("EXPENSES", summary.expenses, true)
-            SummaryLine("  Wi-Fi expenses", summary.wifiExpenses)
-            SummaryLine("  Petrol expenses", summary.petrolExpenses)
-            SummaryLine("  Parking expenses", summary.parkingExpenses)
-            SummaryLine("  Promoters salary", summary.promotersSalary)
-            SummaryLine("  Promoters commission", summary.promotersCommission)
+            SummaryLine("Total collection", summary.collections, true, true)
+            SummaryLine("Bonus commission", summary.commissions, true, true)
+            SummaryLine("EXPENSES", summary.expenses, true, true)
+            Text("Select expense type to record", fontSize = 12.sp)
+            listOf(
+                Triple("Wi-Fi expenses", "Wi-Fi", summary.wifiExpenses),
+                Triple("Petrol expenses", "Petrol", summary.petrolExpenses),
+                Triple("Parking expenses", "Parking", summary.parkingExpenses),
+                Triple("Promoters salary", "Promoters Salary", summary.promotersSalary),
+                Triple("Promoters commission", "Promoters Commission", summary.promotersCommission)
+            ).forEach { (label, type, amount) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    TextButton(onClick = { expenseType = type; showExpense = true }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
+                        Text(label, modifier = Modifier.fillMaxWidth(), fontSize = 13.sp)
+                    }
+                    if (amount != 0.0) Text(String.format(Locale.US, "AED %,.2f", amount), fontSize = 13.sp)
+                    else Icon(Icons.Default.Add, contentDescription = "Add expense", tint = theme.accent)
+                }
+            }
+            if (summary.otherExpenses != 0.0) SummaryLine("Legacy expenses", summary.otherExpenses)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SummaryLine("NET AMOUNT", summary.netCollection, true)
-            SummaryLine("Total pending", summary.pendingBalance, true)
+            SummaryLine("NET AMOUNT", summary.netCollection, true, true)
+            SummaryLine("Total pending", summary.pendingBalance, true, true)
         }
     }
     Spacer(Modifier.height(14.dp))
@@ -106,7 +117,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
         })
     }
     if (showExpense) {
-        ExpenseDialog(shops, theme, onDismiss = { showExpense = false }, onSave = { pos, amount, note, category ->
+        ExpenseDialog(shops, theme, initialCategory = expenseType, onDismiss = { showExpense = false }, onSave = { pos, amount, note, category ->
             try {
                 database.recordExpense(pos, amount, note, category)
                 refresh++
@@ -121,10 +132,10 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
 }
 
 @Composable
-private fun SummaryLine(label: String, amount: Double, emphasize: Boolean = false) {
+private fun SummaryLine(label: String, amount: Double, emphasize: Boolean = false, large: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal)
-        Text(String.format(Locale.US, "AED %,.2f", amount), fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Medium)
+        Text(label, fontSize = if (large) 16.sp else 14.sp, fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal)
+        Text(String.format(Locale.US, "AED %,.2f", amount), fontSize = if (large) 16.sp else 14.sp, fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Medium)
     }
 }
 
@@ -183,13 +194,14 @@ private fun ExpenseDialog(
     shops: List<ShopRecord>,
     theme: AppTheme,
     onDismiss: () -> Unit,
+    initialCategory: String,
     onSave: (String?, Double, String, String) -> Unit
 ) {
     var selected by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Wi-Fi") }
+    var category by remember { mutableStateOf(initialCategory) }
     var categoryExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     AlertDialog(
