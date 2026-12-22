@@ -8,6 +8,9 @@ import kotlin.math.roundToInt
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
@@ -55,7 +58,13 @@ private val themes = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AbdApp() }
+        setContent {
+            var opening by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); opening = false }
+            if (opening) Box(Modifier.fillMaxSize().background(Color(0xFF21090D)), contentAlignment = Alignment.Center) {
+                Image(painterResource(R.drawable.abd_official_logo), contentDescription = "ABD COLLECTS", modifier = Modifier.fillMaxWidth().padding(24.dp), contentScale = ContentScale.Fit)
+            } else AbdApp()
+        }
     }
 }
 
