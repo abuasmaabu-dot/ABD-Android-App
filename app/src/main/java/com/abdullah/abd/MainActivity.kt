@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.abdullah.abd.data.AbdDatabase
 import com.abdullah.abd.data.ShopRecord
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 data class AppTheme(val name: String, val background: Color, val panel: Color, val accent: Color)
 private val themes = listOf(
@@ -193,6 +194,24 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
     var refresh by remember { mutableIntStateOf(0) }
     var showAdd by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    val importContext = LocalContext.current
+    val importScope = rememberCoroutineScope()
+    var importRows by remember { mutableStateOf<List<ShopRecord>>(emptyList()) }
+    var importWeek by remember { mutableStateOf(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.FRIDAY)).toString()) }
+    var importing by remember { mutableStateOf(false) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            importing = true
+            importScope.launch {
+                try {
+                    importRows = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        importContext.contentResolver.openInputStream(uri)?.use { WeeklyExcel.read(it) } ?: error("Cannot open file")
+                    }
+                } catch (e: Exception) { message = e.message ?: "Import failed" }
+                finally { importing = false }
+            }
+        }
+    }
     var dayFilter by remember { mutableStateOf("All") }
     var editArea by remember { mutableStateOf<ShopRecord?>(null) }
     val shops = remember(query, refresh, dayFilter) { database.searchShops(query).filter { dayFilter == "All" || (dayFilter == "Monday pending" && it.totalDue - it.collection > 0.005) || (dayFilter == "Unassigned" && it.collectionDay.isBlank()) || it.collectionDay == dayFilter }.sortedWith(compareBy({ it.collectionDay }, { it.area }, { it.shopName })) }
@@ -208,6 +227,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
             Text("Add shop")
         }
     }
+    OutlinedButton(enabled = !importing, onClick = { picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) }, modifier = Modifier.fillMaxWidth()) { Text(if (importing) "Reading Excel..." else "Import weekly Excel") }
     Spacer(Modifier.height(14.dp))
     OutlinedTextField(
         value = query, onValueChange = { query = it },
@@ -253,6 +273,25 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
                 }
             }
         }
+    }
+    if (importRows.isNotEmpty()) {
+        AlertDialog(onDismissRequest = { importRows = emptyList() }, title = { Text("Confirm weekly import") }, text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(importWeek, { importWeek = it }, label = { Text("Friday date (YYYY-MM-DD)") }, singleLine = true)
+                Text("Shops: ${importRows.size}")
+                Text("Positive dues: ${money(importRows.sumOf { it.totalDue.coerceAtLeast(0.0) })}")
+                Text("Shop credits: ${money(-importRows.sumOf { it.totalDue.coerceAtMost(0.0) })}")
+                importRows.take(10).forEach { Text("${it.posId} • ${it.shopName}: ${money(it.totalDue)}", fontSize = 12.sp) }
+                if (importRows.size > 10) Text("Showing first 10 shops")
+            }
+        }, confirmButton = { TextButton(onClick = {
+            try {
+                val count = database.importWeeklyShops(importWeek.trim(), importRows)
+                message = "Imported $count shops"
+                importRows = emptyList()
+                refresh++
+            } catch (e: Exception) { message = e.message ?: "Import failed"; importRows = emptyList() }
+        }) { Text("Confirm import") } }, dismissButton = { TextButton(onClick = { importRows = emptyList() }) { Text("Cancel") } })
     }
     editArea?.let { shop ->
         var area by remember(shop.posId) { mutableStateOf(shop.area) }
