@@ -5,6 +5,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,7 +37,10 @@ private val themes = listOf(
     AppTheme("Glassmorphism", Color(0xFF182033), Color(0xFF293650), Color(0xFFB5A2FF)),
     AppTheme("Corporate Blue", Color(0xFF071B35), Color(0xFF102D50), Color(0xFF36A5FF)),
     AppTheme("Dashboard Pro", Color(0xFF101216), Color(0xFF20242B), Color(0xFFFFB84D)),
-    AppTheme("Compact Manager", Color(0xFF111318), Color(0xFF1B2028), Color(0xFF56C7C2))
+    AppTheme("Compact Manager", Color(0xFF111318), Color(0xFF1B2028), Color(0xFF56C7C2)),
+    AppTheme("Crimson Black", Color(0xFF0E0B0C), Color(0xFF24191D), Color(0xFFFF3B50)),
+    AppTheme("Black & Neon Lime", Color(0xFF080A07), Color(0xFF181E13), Color(0xFFC4FF00)),
+    AppTheme("Carbon Lime", Color(0xFF111311), Color(0xFF222720), Color(0xFFA3E635))
 )
 
 class MainActivity : ComponentActivity() {
@@ -51,7 +56,7 @@ private fun AbdApp() {
     val preferences = remember { context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
     val database = remember { AbdDatabase(context.applicationContext) }
     var selectedTab by remember { mutableStateOf("Home") }
-    var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 5).coerceIn(themes.indices)) }
+    var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 7).coerceIn(themes.indices)) }
     var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 0).coerceIn(0, 2)) }
     val theme = themes[selectedTheme]
     val appFont = appFontFamily(selectedFont)
@@ -79,7 +84,7 @@ private fun AbdApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 when (selectedTab) {
-                    "Home" -> HomeScreen(theme) { selectedTab = it }
+                    "Home" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { HomeScreen(theme) { selectedTab = it } }
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
                     "Reports" -> ReportsScreen(database, theme)
@@ -99,7 +104,7 @@ private fun HomeScreen(theme: AppTheme, onNavigate: (String) -> Unit) {
     val totalDue = shops.sumOf { it.totalDue }
     val collected = shops.sumOf { it.collection }
     val expenses = shops.sumOf { it.expense }
-    val pending = (totalDue - collected).coerceAtLeast(0.0)
+    val pending = shops.sumOf { (it.totalDue - it.collection).coerceAtLeast(0.0) }
     Spacer(Modifier.height(22.dp))
     Text("ABD COLLECTS", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("COLLECTION MANAGEMENT", fontSize = 11.sp, letterSpacing = 2.sp, color = Color.Gray)
@@ -217,10 +222,10 @@ private fun AddShopDialog(theme: AppTheme, onDismiss: () -> Unit, onSave: (Strin
         },
         confirmButton = {
             TextButton(onClick = {
-                val amount = due.toDoubleOrNull() ?: 0.0
+                val amount = due.toDoubleOrNull()
                 when {
                     posId.isBlank() || shopName.isBlank() -> error = "POS ID and shop name are required."
-                    amount < 0 -> error = "Total due cannot be negative."
+                    amount == null || !amount.isFinite() -> error = "Enter a valid total due."
                     else -> onSave(posId.trim(), shopName.trim(), bindWith.trim(), amount)
                 }
             }) { Text("Save", color = theme.accent) }
