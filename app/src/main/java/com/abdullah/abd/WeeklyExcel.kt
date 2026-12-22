@@ -7,7 +7,7 @@ import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 
 internal object WeeklyExcel {
-    fun read(input: InputStream): List<ShopRecord> {
+    private fun readRows(input: InputStream): List<Map<String, String>> {
         val entries = mutableMapOf<String, ByteArray>()
         var total = 0L
         ZipInputStream(input).use { zip ->
@@ -58,6 +58,11 @@ internal object WeeklyExcel {
             }
             p.next()
         }
+        return rows
+    }
+
+    fun read(input: InputStream): List<ShopRecord> {
+        val rows = readRows(input)
         fun norm(s: String) = s.trim().uppercase(java.util.Locale.US).replace(Regex("\\s+"), " ")
         val headerIndex = rows.indexOfFirst { row -> row.values.map(::norm).containsAll(listOf("STORE NAME", "POS NO", "TOTAL DUE")) }
         require(headerIndex >= 0) { "Required columns: STORE NAME, POS NO, TOTAL DUE" }
@@ -74,6 +79,31 @@ internal object WeeklyExcel {
             }
         }
         require(result.isNotEmpty() && result.map { it.posId }.distinct().size == result.size) { "Empty file or duplicate POS IDs" }
+        return result
+    }
+    data class CollectionRow(val pos: String, val name: String, val amount: Double, val expense: Double)
+    fun readCollections(input: InputStream): List<CollectionRow> {
+        val rows = readRows(input)
+        fun norm(s: String) = s.trim().uppercase(java.util.Locale.US)
+        val index = rows.indexOfFirst { r -> r.values.map(::norm).containsAll(listOf("STORE NAME", "COLLECTION")) }
+        require(index >= 0) { "Required columns: STORE NAME and COLLECTION" }
+        val headers = rows[index].entries.associate { norm(it.value) to it.key }
+        fun amount(r: Map<String,String>, key: String): Double {
+            val raw = r[headers[key]].orEmpty().trim().replace(",", "")
+            if (raw.isBlank()) return 0.0
+            return raw.toDoubleOrNull()?.takeIf { it.isFinite() } ?: error("Invalid $key: $raw")
+        }
+        val result = rows.drop(index+1).mapNotNull { r ->
+            val name = r[headers["STORE NAME"]].orEmpty().trim()
+            if (name.isBlank() || norm(name) in listOf("TOTAL","SUM","GRAND TOTAL")) null
+            else {
+                val collection = amount(r,"COLLECTION")
+                val expense = amount(r,"EXPENSE")
+                if (collection == 0.0 && expense == 0.0) null
+                else CollectionRow(r[headers["POS NO"]].orEmpty().trim().removeSuffix(".0"),name,collection,expense)
+            }
+        }
+        require(result.isNotEmpty()) { "No completed collection entries found" }
         return result
     }
 }
