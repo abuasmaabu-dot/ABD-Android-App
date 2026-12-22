@@ -25,6 +25,14 @@ fun ReportsScreen(database: AbdDatabase, theme: AppTheme) {
     val date = remember(refresh) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val report = remember(refresh) { database.dailySummary(date) }
     val shops = remember(refresh) { database.allShops() }
+    val expenseLines = listOf(
+        "Wi-Fi expenses" to report.wifiExpenses,
+        "Petrol expenses" to report.petrolExpenses,
+        "Parking expenses" to report.parkingExpenses,
+        "Promoters salary" to report.promotersSalary,
+        "Promoters commission" to report.promotersCommission,
+        "Legacy expenses" to report.otherExpenses
+    ).filter { it.second != 0.0 }
     val reportText = remember(report, shops) {
         buildString {
             appendLine("ABD COLLECTS")
@@ -34,7 +42,10 @@ fun ReportsScreen(database: AbdDatabase, theme: AppTheme) {
             appendLine()
             appendLine("Collections: AED " + String.format(Locale.US, "%,.2f", report.collections))
             appendLine("Expenses: AED " + String.format(Locale.US, "%,.2f", report.expenses))
-            appendLine("Special commission: AED " + String.format(Locale.US, "%,.2f", report.commissions))
+            appendLine("Bonus commission: AED " + String.format(Locale.US, "%,.2f", report.commissions))
+            expenseLines.forEach { (label, amount) ->
+                appendLine("$label: AED " + String.format(Locale.US, "%,.2f", amount))
+            }
             appendLine("Net collection: AED " + String.format(Locale.US, "%,.2f", report.netCollection))
             appendLine("Total pending: AED " + String.format(Locale.US, "%,.2f", report.pendingBalance))
             appendLine()
@@ -56,7 +67,8 @@ fun ReportsScreen(database: AbdDatabase, theme: AppTheme) {
             Spacer(Modifier.height(12.dp))
             ReportLine("Total collections", report.collections)
             ReportLine("Total expenses", report.expenses)
-            ReportLine("Special commissions", report.commissions)
+            ReportLine("Bonus commission", report.commissions)
+            expenseLines.forEach { (label, amount) -> ReportLine(label, amount) }
             HorizontalDivider(Modifier.padding(vertical = 9.dp))
             ReportLine("NET COLLECTION", report.netCollection, true)
             ReportLine("TOTAL PENDING", report.pendingBalance, true)
