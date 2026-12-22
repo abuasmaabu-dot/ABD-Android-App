@@ -14,7 +14,9 @@ data class ShopRecord(
     val bindWith: String = "",
     val totalDue: Double = 0.0,
     val collection: Double = 0.0,
-    val expense: Double = 0.0
+    val expense: Double = 0.0,
+    val area: String = "",
+    val collectionDay: String = ""
 )
 
 data class DailySummary(
@@ -32,7 +34,7 @@ data class DailySummary(
     val pendingBalance: Double
 )
 
-class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 3) {
+class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE shops (
@@ -42,7 +44,9 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
                 total_due REAL NOT NULL DEFAULT 0,
                 collection REAL NOT NULL DEFAULT 0,
                 expense REAL NOT NULL DEFAULT 0,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                area TEXT NOT NULL DEFAULT '',
+                collection_day TEXT NOT NULL DEFAULT ''
             )
         """.trimIndent())
         db.execSQL("""
@@ -86,6 +90,10 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
             db.execSQL("ALTER TABLE expenses ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'")
         }
         if (oldVersion < 3) createSubmissionTables(db)
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE shops ADD COLUMN area TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE shops ADD COLUMN collection_day TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     private fun createSubmissionTables(db: SQLiteDatabase) {
@@ -163,6 +171,8 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
             put("collection", existing?.collection ?: shop.collection)
             put("expense", existing?.expense ?: shop.expense)
             put("updated_at", now())
+            put("area", existing?.area ?: shop.area.trim())
+            put("collection_day", existing?.collectionDay ?: shop.collectionDay)
         }
         db.insertWithOnConflict("shops", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -186,7 +196,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     fun getShop(posId: String): ShopRecord? {
         readableDatabase.query(
             "shops",
-            arrayOf("pos_id", "shop_name", "bind_with", "total_due", "collection", "expense"),
+            arrayOf("pos_id", "shop_name", "bind_with", "total_due", "collection", "expense", "area", "collection_day"),
             "pos_id = ?",
             arrayOf(posId.trim()),
             null, null, null
@@ -194,7 +204,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
             if (!cursor.moveToFirst()) return null
             return ShopRecord(
                 cursor.getString(0), cursor.getString(1), cursor.getString(2),
-                cursor.getDouble(3), cursor.getDouble(4), cursor.getDouble(5)
+                cursor.getDouble(3), cursor.getDouble(4), cursor.getDouble(5), cursor.getString(6), cursor.getString(7)
             )
         }
     }
@@ -202,15 +212,15 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     fun searchShops(query: String = ""): List<ShopRecord> {
         val q = query.trim()
         val sql = if (q.isEmpty()) {
-            "SELECT pos_id, shop_name, bind_with, total_due, collection, expense FROM shops ORDER BY shop_name"
+            "SELECT pos_id, shop_name, bind_with, total_due, collection, expense, area, collection_day FROM shops ORDER BY shop_name"
         } else {
-            "SELECT pos_id, shop_name, bind_with, total_due, collection, expense FROM shops WHERE shop_name LIKE ? OR pos_id LIKE ? ORDER BY shop_name"
+            "SELECT pos_id, shop_name, bind_with, total_due, collection, expense, area, collection_day FROM shops WHERE shop_name LIKE ? OR pos_id LIKE ? ORDER BY shop_name"
         }
         readableDatabase.rawQuery(sql, if (q.isEmpty()) null else arrayOf("%$q%", "%$q%")).use { cursor ->
             val result = mutableListOf<ShopRecord>()
             while (cursor.moveToNext()) {
                 result += ShopRecord(cursor.getString(0), cursor.getString(1), cursor.getString(2),
-                    cursor.getDouble(3), cursor.getDouble(4), cursor.getDouble(5))
+                    cursor.getDouble(3), cursor.getDouble(4), cursor.getDouble(5), cursor.getString(6), cursor.getString(7))
             }
             return result
         }
@@ -264,6 +274,12 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
             "SELECT COALESCE(SUM(MAX(total_due - collection, 0)), 0) FROM shops", null
         ).use { if (it.moveToFirst()) it.getDouble(0) else 0.0 }
         return DailySummary(date, collections, expenses, commissions, petrol, wifi, other, parking, promotersSalary, promotersCommission, collections - commissions - expenses, pending)
+    }
+
+    fun updateShopArea(posId: String, area: String, day: String) {
+        require(area.isNotBlank() && day in listOf("Friday", "Saturday", "Sunday")) { "Enter an area and collection day" }
+        val count = writableDatabase.update("shops", ContentValues().apply { put("area", area.trim()); put("collection_day", day) }, "pos_id = ?", arrayOf(posId))
+        require(count == 1) { "Shop not found" }
     }
 
     fun allShops(): List<ShopRecord> = searchShops()
