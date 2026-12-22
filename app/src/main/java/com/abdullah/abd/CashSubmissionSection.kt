@@ -33,11 +33,11 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
     val shortage = expected - cashTotal
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("PAYMENT SUBMISSION DETAILS", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submission date"); Text(date, fontWeight = FontWeight.Bold) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total Amount (net)"); Text(String.format(Locale.US, "AED %,.2f", expected), fontWeight = FontWeight.Bold) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submitted Amount"); Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontWeight = FontWeight.Bold, color = theme.accent) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total Amount", fontSize = 14.sp, fontWeight = FontWeight.Bold); Text(String.format(Locale.US, "AED %,.2f", expected), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submitted Amount", fontSize = 14.sp, fontWeight = FontWeight.Bold); Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("SHORTAGE", fontWeight = FontWeight.Bold)
                 Text(String.format(Locale.US, "AED %,.2f", shortage), fontWeight = FontWeight.ExtraBold, color = if (shortage == 0.0) theme.accent else MaterialTheme.colorScheme.error)
@@ -47,10 +47,10 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
             Text("Enter note counts. Cash total calculates automatically.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("NOTE", Modifier.weight(0.8f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("COUNT", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("AMOUNT (AED)", Modifier.weight(1.2f), fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.End)
+                Text("COUNT", Modifier.weight(0.8f), fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.Center)
+                Text("AMOUNT (AED)", Modifier.weight(1.4f), fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.End)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 denominations.forEach { denomination ->
                     val count = counts[denomination]?.toIntOrNull() ?: 0
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -58,18 +58,18 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
                         BasicTextField(
                             value = counts[denomination] ?: "0",
                             onValueChange = { value -> counts[denomination] = value.filter(Char::isDigit).take(6) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            modifier = Modifier.weight(0.8f).heightIn(min = 48.dp),
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, textAlign = TextAlign.Center),
                             cursorBrush = SolidColor(theme.accent),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             decorationBox = { inner ->
                                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                                    Box(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp, vertical = 6.dp), contentAlignment = Alignment.Center) { inner() }
+                                    Box(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp, vertical = 4.dp), contentAlignment = Alignment.Center) { inner() }
                                 }
                             }
                         )
-                        Text(String.format(Locale.US, "%,.2f", denomination * count.toDouble()), Modifier.weight(1.2f), fontSize = 13.sp, textAlign = TextAlign.End)
+                        Text(String.format(Locale.US, "%,.2f", denomination * count.toDouble()), Modifier.weight(1.4f), fontSize = 13.sp, textAlign = TextAlign.End)
                     }
                 }
             }
@@ -79,8 +79,8 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
                 Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontWeight = FontWeight.ExtraBold, color = theme.accent)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("SUBMITTED AMOUNT", fontWeight = FontWeight.Bold)
-                Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontWeight = FontWeight.ExtraBold, color = theme.accent)
+                Text("SUBMITTED AMOUNT", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = {
