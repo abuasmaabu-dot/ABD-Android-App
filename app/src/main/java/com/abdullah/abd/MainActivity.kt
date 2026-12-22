@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -192,7 +193,9 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
     var refresh by remember { mutableIntStateOf(0) }
     var showAdd by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    val shops = remember(query, refresh) { database.searchShops(query) }
+    var dayFilter by remember { mutableStateOf("All") }
+    var editArea by remember { mutableStateOf<ShopRecord?>(null) }
+    val shops = remember(query, refresh, dayFilter) { database.searchShops(query).filter { dayFilter == "All" || (dayFilter == "Monday pending" && it.totalDue - it.collection > 0.005) || (dayFilter == "Unassigned" && it.collectionDay.isBlank()) || it.collectionDay == dayFilter }.sortedWith(compareBy({ it.collectionDay }, { it.area }, { it.shopName })) }
     Spacer(Modifier.height(22.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -213,6 +216,11 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
         placeholder = { Text("Search shop name or POS ID") },
         singleLine = true
     )
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("All", "Friday", "Saturday", "Sunday", "Monday pending", "Unassigned").forEach { day ->
+            FilterChip(selected = dayFilter == day, onClick = { dayFilter = day }, label = { Text(day) })
+        }
+    }
     if (message.isNotBlank()) {
         Text(message, color = theme.accent, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     }
@@ -233,6 +241,8 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
                     Column(Modifier.padding(14.dp)) {
                         Text(shop.shopName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("POS ID: ${shop.posId}" + if (shop.bindWith.isNotBlank()) "  •  ${shop.bindWith}" else "", color = Color.Gray, fontSize = 11.sp)
+                        Text("${shop.collectionDay.ifBlank { "Unassigned" }} • ${shop.area.ifBlank { "No area" }}", fontSize = 12.sp)
+                        TextButton(onClick = { editArea = shop }) { Text("Edit area / day") }
                         Spacer(Modifier.height(9.dp))
                         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             ShopAmount("TOTAL DUE", shop.totalDue, theme)
@@ -243,6 +253,18 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
                 }
             }
         }
+    }
+    editArea?.let { shop ->
+        var area by remember(shop.posId) { mutableStateOf(shop.area) }
+        var day by remember(shop.posId) { mutableStateOf(shop.collectionDay.ifBlank { "Friday" }) }
+        AlertDialog(onDismissRequest = { editArea = null }, title = { Text("Assign collection area") }, text = {
+            Column {
+                OutlinedTextField(area, { area = it }, label = { Text("Area name") }, singleLine = true)
+                listOf("Friday", "Saturday", "Sunday").forEach { option ->
+                    Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = day == option, onClick = { day = option }); Text(option) }
+                }
+            }
+        }, confirmButton = { TextButton(enabled = area.isNotBlank(), onClick = { try { database.updateShopArea(shop.posId, area, day); refresh++; editArea = null } catch (e: Exception) { message = e.message ?: "Unable to save area"; editArea = null } }) { Text("Save") } }, dismissButton = { TextButton(onClick = { editArea = null }) { Text("Cancel") } })
     }
     if (showAdd) {
         AddShopDialog(theme, onDismiss = { showAdd = false }, onSave = { pos, name, bind, due ->
