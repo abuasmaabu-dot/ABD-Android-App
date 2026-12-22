@@ -413,6 +413,17 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         return result
     }
 
+    fun recordGeneralExpenses(entries: Map<String, Double>) {
+        requireOpenWeek()
+        require(entries.isNotEmpty() && entries.all { it.key in expenseCategories() && it.value.isFinite() && it.value > 0 }) { "Invalid expense entries" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            entries.forEach { (category, amount) -> recordExpense(null, amount, "", category) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     fun recordExpense(posId: String?, amount: Double, note: String = "", category: String = "Other") {
         requireOpenWeek()
         require(amount.isFinite() && amount > 0.0) { "Expense must be greater than zero" }
