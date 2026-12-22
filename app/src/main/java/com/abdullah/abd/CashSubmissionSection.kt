@@ -25,7 +25,7 @@ import java.util.Locale
 fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (String) -> Unit) {
     val denominations = listOf(5, 10, 20, 50, 100, 200, 500, 1000)
     val counts = remember { mutableStateMapOf<Int, String>().apply { denominations.forEach { put(it, "0") } } }
-    var date by remember { mutableStateOf(SimpleDateFormat("yyyy/MM/dd", Locale.US).format(Date())) }
+    val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.US))
     var totalAmount by remember { mutableStateOf("") }
 
     val cashTotal = denominations.sumOf { d -> d.toDouble() * (counts[d]?.toIntOrNull() ?: 0) }
@@ -36,7 +36,7 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("PAYMENT SUBMISSION DETAILS", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            OutlinedTextField(date, { date = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Date (YYYY/MM/DD)") }, singleLine = true)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submission date"); Text(date, fontWeight = FontWeight.Bold) }
             OutlinedTextField(totalAmount, { totalAmount = it }, modifier = Modifier.fillMaxWidth(), label = { Text("1. Total Amount (AED)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("SHORTAGE", fontWeight = FontWeight.Bold)
@@ -88,7 +88,7 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
                         require(date.isNotBlank()) { "Enter the submission date." }
                         require(totalAmount.toDoubleOrNull() != null && expected >= 0) { "Enter a valid Total Amount." }
                         require(noteTotal > 0) { "Enter the denomination counts." }
-                        database.saveCashSubmission(date, expected, cashTotal, denominations.associateWith { counts[it]?.toIntOrNull() ?: 0 })
+                        database.saveCashSubmission(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.US)), expected, cashTotal, denominations.associateWith { counts[it]?.toIntOrNull() ?: 0 })
                         onMessage("Payment submission and denomination details saved.")
                         totalAmount = ""
                         denominations.forEach { counts[it] = "0" }
