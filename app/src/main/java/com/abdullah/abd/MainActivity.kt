@@ -345,7 +345,9 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
                         Text(shop.shopName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("POS ID: ${shop.posId}" + if (shop.bindWith.isNotBlank()) "  •  ${shop.bindWith}" else "", color = Color.Gray, fontSize = 11.sp)
                         Text("${shop.collectionDay.ifBlank { "Unassigned" }} • ${shop.area.ifBlank { "No area" }}", fontSize = 12.sp)
-                        TextButton(onClick = { editArea = shop }) { Text("Edit area / day") }
+                        if (shop.collectionDay.isBlank() || shop.area.isBlank()) {
+                            TextButton(onClick = { editArea = shop }) { Text("Assign area / day") }
+                        }
                         Spacer(Modifier.height(9.dp))
                         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             ShopAmount("TOTAL DUE", shop.totalDue, theme)
