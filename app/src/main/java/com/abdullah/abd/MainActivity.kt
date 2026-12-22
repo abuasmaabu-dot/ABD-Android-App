@@ -90,7 +90,7 @@ private fun AbdApp() {
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
                     "Reports" -> ReportsScreen(database, theme)
-                    "Settings" -> SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme)
+                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme) }
                 }
             }
         }
@@ -338,8 +338,8 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     Text("COLOUR THEMES", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Text("Choose your app interface theme", color = Color.Gray, fontSize = 12.sp)
     Spacer(Modifier.height(12.dp))
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        items(themes.size) { index ->
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        themes.indices.forEach { index ->
             val item = themes[index]
             Card(
                 Modifier.fillMaxWidth().clickable { onSelect(index) },
