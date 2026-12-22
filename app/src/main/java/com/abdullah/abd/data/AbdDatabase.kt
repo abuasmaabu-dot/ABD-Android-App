@@ -108,6 +108,37 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
             PRIMARY KEY(week_start, pos_id))""")
     }
 
+    fun isActiveWeekClosed(): Boolean {
+        val week = activeWeek() ?: return false
+        return readableDatabase.rawQuery("SELECT closed FROM accounting_weeks WHERE week_start = ?", arrayOf(week)).use { it.moveToFirst() && it.getInt(0) == 1 }
+    }
+
+    private fun requireOpenWeek() {
+        require(!isActiveWeekClosed()) { "Reopen the accounting week before making changes" }
+    }
+
+    fun closeActiveWeek(reviewConfirmed: Boolean) {
+        require(reviewConfirmed) { "Confirm the weekly review first" }
+        val week = activeWeek() ?: error("Import a weekly file first")
+        val monday = java.time.LocalDate.parse(week).plusDays(3)
+        require(!java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).isBefore(monday)) { "Closing is available after Monday submission" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            requireOpenWeek()
+            val submitted = db.rawQuery("SELECT COUNT(*) FROM cash_submissions WHERE submitted_date = ?", arrayOf(monday.toString())).use { it.moveToFirst() && it.getInt(0) > 0 }
+            require(submitted) { "Record Monday cash submission before closing" }
+            db.execSQL("INSERT OR REPLACE INTO weekly_shop_archive SELECT ?, pos_id, shop_name, bind_with, total_due, collection, expense, area, collection_day FROM shops", arrayOf(week))
+            db.execSQL("UPDATE accounting_weeks SET closed = 1 WHERE week_start = ?", arrayOf(week))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun reopenActiveWeek() {
+        val week = activeWeek() ?: error("No active accounting week")
+        writableDatabase.execSQL("UPDATE accounting_weeks SET closed = 0 WHERE week_start = ?", arrayOf(week))
+    }
+
     fun activeWeek(): String? = readableDatabase.rawQuery("SELECT week_start FROM active_week WHERE id = 1", null).use {
         if (it.moveToFirst()) it.getString(0) else null
     }
@@ -135,8 +166,8 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
             db.execSQL("INSERT OR IGNORE INTO accounting_weeks(week_start) VALUES(?)", arrayOf(weekStart))
             val closed = db.rawQuery("SELECT closed FROM accounting_weeks WHERE week_start = ?", arrayOf(weekStart)).use { it.moveToFirst() && it.getInt(0) == 1 }
             require(!closed) { "Week is closed" }
-            rows.forEach { upsertImportedShop(it.copy(bindWith = "ABDULLAH", collection = 0.0, expense = 0.0)) }
             db.execSQL("INSERT OR REPLACE INTO active_week(id, week_start) VALUES(1, ?)", arrayOf(weekStart))
+            rows.forEach { upsertImportedShop(it.copy(bindWith = "ABDULLAH", collection = 0.0, expense = 0.0)) }
             db.setTransactionSuccessful()
             return rows.size
         } finally { db.endTransaction() }
@@ -173,6 +204,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         counts: Map<Int, Int>,
         receiptText: String = ""
     ): Long {
+        requireOpenWeek()
         require(totalAmount.isFinite() && submittedAmount.isFinite() && totalAmount >= 0 && submittedAmount >= 0) { "Amounts cannot be negative" }
         val allowed = listOf(5, 10, 20, 50, 100, 200, 500, 1000)
         require(counts.all { it.key in allowed && it.value >= 0 }) { "Invalid denomination count" }
@@ -205,6 +237,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     fun upsertImportedShop(shop: ShopRecord) {
+        requireOpenWeek()
         require(shop.posId.isNotBlank()) { "POS ID cannot be empty" }
         val db = writableDatabase
         val existing = getShop(shop.posId)
@@ -273,6 +306,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     fun recordCollection(posId: String, amount: Double, commission: Double = 0.0, note: String = "") {
+        requireOpenWeek()
         require(amount.isFinite() && amount != 0.0) { "Enter a nonzero collection or credit payout" }
         require(commission.isFinite() && commission >= 0.0 && commission <= amount.coerceAtLeast(0.0)) { "Commission must be between zero and collection" }
         val db = writableDatabase
@@ -296,6 +330,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     fun recordExpense(posId: String?, amount: Double, note: String = "", category: String = "Other") {
+        requireOpenWeek()
         require(amount.isFinite() && amount > 0.0) { "Expense must be greater than zero" }
         if (!posId.isNullOrBlank()) require(getShop(posId) != null) { "Shop not found" }
         writableDatabase.insertOrThrow("expenses", null, ContentValues().apply {
