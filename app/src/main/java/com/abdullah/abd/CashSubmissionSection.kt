@@ -26,18 +26,18 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
     val denominations = listOf(5, 10, 20, 50, 100, 200, 500, 1000)
     val counts = remember { mutableStateMapOf<Int, String>().apply { denominations.forEach { put(it, "0") } } }
     val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.US))
-    var totalAmount by remember { mutableStateOf("") }
+    val expected = database.dailySummary(date.replace("/", "-")).netCollection
 
     val cashTotal = denominations.sumOf { d -> d.toDouble() * (counts[d]?.toIntOrNull() ?: 0) }
     val noteTotal = denominations.sumOf { counts[it]?.toIntOrNull() ?: 0 }
-    val expected = totalAmount.toDoubleOrNull() ?: 0.0
     val shortage = expected - cashTotal
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("PAYMENT SUBMISSION DETAILS", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submission date"); Text(date, fontWeight = FontWeight.Bold) }
-            OutlinedTextField(totalAmount, { totalAmount = it }, modifier = Modifier.fillMaxWidth(), label = { Text("1. Total Amount (AED)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total Amount (net)"); Text(String.format(Locale.US, "AED %,.2f", expected), fontWeight = FontWeight.Bold) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submitted Amount"); Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontWeight = FontWeight.Bold, color = theme.accent) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("SHORTAGE", fontWeight = FontWeight.Bold)
                 Text(String.format(Locale.US, "AED %,.2f", shortage), fontWeight = FontWeight.ExtraBold, color = if (shortage == 0.0) theme.accent else MaterialTheme.colorScheme.error)
@@ -86,18 +86,19 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
                 onClick = {
                     try {
                         require(date.isNotBlank()) { "Enter the submission date." }
-                        require(totalAmount.toDoubleOrNull() != null && expected >= 0) { "Enter a valid Total Amount." }
+                        require(expected.isFinite() && expected >= 0) { "Daily net amount cannot be negative." }
+                        val saveDate = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).toString()
+                        require(saveDate == date.replace("/", "-") && kotlin.math.abs(database.dailySummary(saveDate).netCollection - expected) < 0.005) { "Daily totals changed. Reopen Payments and review before saving." }
                         require(noteTotal > 0) { "Enter the denomination counts." }
-                        database.saveCashSubmission(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.US)), expected, cashTotal, denominations.associateWith { counts[it]?.toIntOrNull() ?: 0 })
+                        database.saveCashSubmission(saveDate, expected, cashTotal, denominations.associateWith { counts[it]?.toIntOrNull() ?: 0 })
                         onMessage("Payment submission and denomination details saved.")
-                        totalAmount = ""
                         denominations.forEach { counts[it] = "0" }
                     } catch (error: Exception) {
                         onMessage(error.message ?: "Could not save submission.")
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = noteTotal > 0 && totalAmount.toDoubleOrNull() != null && expected >= 0
+                enabled = noteTotal > 0 && expected.isFinite() && expected >= 0
             ) { Text("Save submission details") }
         }
     }
