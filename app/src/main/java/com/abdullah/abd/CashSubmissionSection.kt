@@ -1,6 +1,12 @@
 package com.abdullah.abd
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -38,24 +44,33 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
             }
             HorizontalDivider()
             Text("CASH DENOMINATION — MANUAL ENTRY", fontWeight = FontWeight.Bold, color = theme.accent)
-            Text("Enter the number of notes for each AED denomination. Submitted Amount calculates automatically from the note counts.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Enter note counts. Cash total calculates automatically.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("NOTE", Modifier.weight(0.8f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Text("COUNT", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("AMOUNT (AED)", Modifier.weight(1.2f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("AMOUNT (AED)", Modifier.weight(1.2f), fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.End)
             }
-            denominations.forEach { denomination ->
-                val count = counts[denomination]?.toIntOrNull() ?: 0
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(denomination.toString(), Modifier.weight(0.8f).padding(top = 14.dp), fontWeight = FontWeight.Bold)
-                    OutlinedTextField(
-                        value = counts[denomination] ?: "0",
-                        onValueChange = { value -> counts[denomination] = value.filter(Char::isDigit).take(6) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                    Text(String.format(Locale.US, "%,.2f", denomination * count.toDouble()), Modifier.weight(1.2f).padding(top = 14.dp), fontSize = 12.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                denominations.forEach { denomination ->
+                    val count = counts[denomination]?.toIntOrNull() ?: 0
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(denomination.toString(), Modifier.weight(0.8f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        BasicTextField(
+                            value = counts[denomination] ?: "0",
+                            onValueChange = { value -> counts[denomination] = value.filter(Char::isDigit).take(6) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, textAlign = TextAlign.Center),
+                            cursorBrush = SolidColor(theme.accent),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            decorationBox = { inner ->
+                                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp, vertical = 6.dp), contentAlignment = Alignment.Center) { inner() }
+                                }
+                            }
+                        )
+                        Text(String.format(Locale.US, "%,.2f", denomination * count.toDouble()), Modifier.weight(1.2f), fontSize = 13.sp, textAlign = TextAlign.End)
+                    }
                 }
             }
             HorizontalDivider()
