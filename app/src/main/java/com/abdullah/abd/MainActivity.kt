@@ -22,6 +22,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -65,6 +69,8 @@ private fun AbdApp() {
     var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 20).coerceIn(0, 20)) }
     var fontPercent by remember { mutableIntStateOf(preferences.getInt("font_percent", 100).coerceIn(85, 120)) }
     var typeStyle by remember { mutableIntStateOf(preferences.getInt("type_style", 1).coerceIn(0, 3)) }
+    var graphic by remember { mutableIntStateOf(preferences.getInt("dashboard_graphic", 0).coerceIn(0, 20)) }
+    var intensity by remember { mutableIntStateOf(preferences.getInt("graphic_intensity", 30).coerceIn(0, 100)) }
     val deviceDensity = LocalDensity.current
     val theme = themes[selectedTheme]
     val appFont = appFontFamily(selectedFont)
@@ -93,11 +99,11 @@ private fun AbdApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 when (selectedTab) {
-                    "Home" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { HomeScreen(theme) { selectedTab = it } }
+                    "Home" -> Column(Modifier.weight(1f).fillMaxWidth().dashboardGraphic(graphic, intensity).verticalScroll(rememberScrollState())) { HomeScreen(theme) { selectedTab = it } }
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
                     "Reports" -> ReportsScreen(database, theme)
-                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, fontPercent, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
+                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
                 }
             }
         }
@@ -346,7 +352,7 @@ private fun appTypography(family: FontFamily, style: Int): Typography {
 }
 
 @Composable
-private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, fontPercent: Int, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
+private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, fontPercent: Int, graphic: Int, intensity: Int, onGraphic: (Int) -> Unit, onIntensity: (Int) -> Unit, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
     Spacer(Modifier.height(26.dp))
     Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("Choose your interface style and typography", color = Color.Gray)
@@ -373,6 +379,18 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
         }
     }
     Spacer(Modifier.height(22.dp))
+    Text("DASHBOARD BACKGROUND", fontWeight = FontWeight.Bold)
+    Text("Intensity: $intensity%")
+    Slider(value = intensity.toFloat(), onValueChange = { onIntensity(it.roundToInt()) }, valueRange = 0f..100f)
+    graphicNames.forEachIndexed { index, name ->
+        Row(Modifier.fillMaxWidth().clickable { onGraphic(index) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = graphic == index, onClick = { onGraphic(index) })
+            Box(Modifier.size(48.dp, 32.dp).background(theme.background).dashboardGraphic(index, 85))
+            Spacer(Modifier.width(10.dp))
+            Text(name)
+        }
+    }
+    Spacer(Modifier.height(20.dp))
     Text("COLOUR THEMES", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Text("Choose your app interface theme", color = Color.Gray, fontSize = 12.sp)
     Spacer(Modifier.height(12.dp))
@@ -390,6 +408,35 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
                     Text(item.name, Modifier.weight(1f), color = if (index == 2) Color.DarkGray else Color.White)
                     if (selected == index) Icon(Icons.Default.CheckCircle, null, tint = item.accent)
                 }
+            }
+        }
+    }
+}
+
+private val graphicNames = listOf("Off", "Crimson Flow", "Red Cyber Matrix", "Royal Red Marble", "Crimson Particles", "Neon Lime Waves", "Digital Lime", "Carbon Lime", "Lime Energy", "Midnight Geometry", "Digital Finance", "Electric Ocean", "Titanium Matrix", "Emerald Silk", "Liquid Glass", "Black Platinum", "Royal Aurora", "Platinum White", "Stealth Black", "Holographic Fusion", "Solar Eclipse")
+private val graphicColors = listOf(Color(0xFFFF405A), Color(0xFFFF4747), Color(0xFFF58A9B), Color(0xFFFF496C), Color(0xFFC4FF00), Color(0xFFAAFF33), Color(0xFFA3E635), Color(0xFFD4FF43), Color(0xFF5EA8FF), Color(0xFF36A5FF), Color(0xFF38E4FF), Color(0xFFCBD5E1), Color(0xFF34D399), Color(0xFFB5A2FF), Color(0xFFE5E7EB), Color(0xFFD18AFF), Color(0xFF2364AA), Color(0xFFC4C9CF), Color(0xFFA5B4FC), Color(0xFFFF9345))
+private fun Modifier.dashboardGraphic(index: Int, intensity: Int): Modifier = drawBehind {
+    if (index in 1..20 && intensity > 0) {
+        val tint = graphicColors[index - 1]
+        val alpha = intensity / 100f * 0.38f
+        val w = size.width
+        val h = size.height
+        if (w > 0f && h > 0f) {
+            drawRect(brush = Brush.radialGradient(listOf(tint.copy(alpha = alpha), Color.Transparent), center = Offset(w * 0.8f, h * 0.2f), radius = maxOf(w, h) * 0.7f))
+            when (index) {
+                1, 3, 5, 11, 13, 15, 16 -> for (i in 0..8) {
+                    val y = h * i / 8f
+                    val path = Path().apply { moveTo(0f, y); cubicTo(w * .35f, y - h * .22f, w * .65f, y + h * .22f, w, y) }
+                    drawPath(path, tint.copy(alpha = alpha * .65f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                }
+                2, 6, 10, 12 -> for (i in 0..10) {
+                    val x = w * i / 10f
+                    drawLine(tint.copy(alpha = alpha * .5f), Offset(x, 0f), Offset(x, h), 1.dp.toPx())
+                    drawCircle(tint.copy(alpha = alpha), 3.dp.toPx(), Offset(x, h * ((i * 7) % 11) / 11f))
+                }
+                4 -> for (i in 0..45) drawCircle(tint.copy(alpha = alpha), (1 + i % 4).dp.toPx(), Offset(w * ((i * 37) % 97) / 97f, h * ((i * 23) % 89) / 89f))
+                7, 9, 17, 18 -> for (i in -8..16) drawLine(tint.copy(alpha = alpha * .45f), Offset(w * i / 8f, 0f), Offset(w * (i + 5) / 8f, h), 1.dp.toPx())
+                else -> drawCircle(brush = Brush.radialGradient(listOf(tint.copy(alpha = alpha), Color.Transparent), center = Offset(w * .2f, h * .8f), radius = maxOf(w,h) * .6f), radius = maxOf(w,h) * .6f, center = Offset(w * .2f, h * .8f))
             }
         }
     }
