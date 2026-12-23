@@ -349,10 +349,11 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
                             TextButton(onClick = { editArea = shop }) { Text("Assign area / day") }
                         }
                         Spacer(Modifier.height(9.dp))
-                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            ShopAmount("TOTAL DUE", shop.totalDue, theme)
-                            ShopAmount("COLLECTED", shop.collection, theme)
-                            ShopAmount("PENDING", (shop.totalDue - shop.collection).coerceAtLeast(0.0), theme)
+                        ShopAmount("TOTAL DUE", shop.totalDue, theme)
+                        HorizontalDivider(Modifier.padding(vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(1f)) { ShopAmount("COLLECTION", shop.collection, theme) }
+                            Box(Modifier.weight(1f)) { ShopAmount("PENDING", (shop.totalDue - shop.collection).coerceAtLeast(0.0), theme) }
                         }
                     }
                 }
@@ -440,8 +441,8 @@ private fun AddShopDialog(theme: AppTheme, onDismiss: () -> Unit, onSave: (Strin
 @Composable
 private fun ShopAmount(label: String, amount: Double, theme: AppTheme) {
     Column {
-        Text(label, fontSize = 9.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
-        Text(money(amount), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = theme.accent)
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f), fontWeight = FontWeight.Bold)
+        Text(money(amount), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
