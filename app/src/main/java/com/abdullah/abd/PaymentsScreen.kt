@@ -129,6 +129,8 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
     }
     Spacer(Modifier.height(18.dp))
     BonusPaymentPanel(database, shops, theme) { refresh++ }
+    Spacer(Modifier.height(12.dp))
+    MonthlyWifiPanel(database, shops, theme) { refresh++ }
     if (shops.isEmpty()) Text("Add shops first to record collections.", fontSize = 13.sp)
 
     }
@@ -342,5 +344,82 @@ private fun BonusPaymentPanel(database: AbdDatabase, shops: List<ShopRecord>, th
                 } catch (e: Exception) { error = e.message ?: "Unable to save bonus" }
             }) { Text("CONFIRM COMMISSION PAID") }
         }, dismissButton = { TextButton(onClick = { mode = null }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun MonthlyWifiPanel(database: AbdDatabase, shops: List<ShopRecord>, theme: AppTheme, onSaved: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("abd_wifi_allowances", android.content.Context.MODE_PRIVATE) }
+    var show by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai"))
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Monthly WiFi", fontWeight = FontWeight.Bold)
+            Text(if (date.dayOfMonth in 18..24) "Payment window open" else "Payment window: 18th–24th", fontSize = 12.sp)
+            OutlinedButton(onClick = { show = true }, modifier = Modifier.fillMaxWidth()) { Text("Manage allowances / Pay") }
+            if (message.isNotBlank()) Text(message, fontSize = 12.sp, color = theme.accent)
+        }
+    }
+    if (show) {
+        var query by remember { mutableStateOf("") }
+        val selected = remember { mutableStateListOf<String>() }
+        val allowances = remember { mutableStateMapOf<String, String>() }
+        var error by remember { mutableStateOf("") }
+        var primary by remember { mutableStateOf("") }
+        val total = selected.sumOf { allowances[it]?.toDoubleOrNull()?.takeIf { n -> n.isFinite() && n > 0 } ?: 0.0 }
+        AlertDialog(onDismissRequest = { show = false }, title = { Text("Monthly WiFi allowances") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(query, { query = it }, label = { Text("Search shop / POS") }, singleLine = true)
+                LazyColumn(Modifier.heightIn(max = 220.dp)) {
+                    items(shops.filter { it.shopName.contains(query, true) || it.posId.contains(query) }, key = { it.posId }) { shop ->
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(shop.posId in selected, { checked ->
+                                if (checked) {
+                                    selected.add(shop.posId)
+                                    allowances[shop.posId] = prefs.getString(shop.posId, "").orEmpty()
+                                    if (primary.isBlank()) primary = shop.posId
+                                } else {
+                                    selected.remove(shop.posId)
+                                    if (primary == shop.posId) primary = selected.firstOrNull().orEmpty()
+                                }
+                            })
+                            Text("${shop.shopName} • ${shop.posId}", fontSize = 12.sp)
+                        }
+                    }
+                }
+                Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
+                    selected.forEach { id ->
+                        OutlinedTextField(allowances[id].orEmpty(), { allowances[id] = it }, label = { Text("POS $id allowance (AED)") }, singleLine = true)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            RadioButton(selected = primary == id, onClick = { primary = id })
+                            Text("Record payment against $id", fontSize = 11.sp)
+                        }
+                    }
+                }
+                SummaryLine("Combined payment", total, true)
+                TextButton(onClick = {
+                    if (selected.isEmpty() || selected.any { allowances[it]?.toDoubleOrNull()?.let { n -> n.isFinite() && n > 0 } != true }) error = "Enter valid allowances for selected POS IDs."
+                    else {
+                        val edit = prefs.edit()
+                        selected.forEach { edit.putString(it, allowances[it]) }
+                        edit.apply()
+                        error = ""
+                        message = "Allowances saved."
+                    }
+                }) { Text("Save allowances") }
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        }, confirmButton = {
+            TextButton(enabled = date.dayOfMonth in 18..24 && selected.isNotEmpty() && primary in selected && selected.all { allowances[it]?.toDoubleOrNull()?.let { n -> n.isFinite() && n > 0 } == true }, onClick = {
+                try {
+                    database.recordMonthlyWifi(primary, selected.toList(), total)
+                    message = "Monthly WiFi payment saved."
+                    show = false
+                    onSaved()
+                } catch (e: Exception) { error = e.message ?: "Unable to save WiFi payment" }
+            }) { Text("CONFIRM PAID") }
+        }, dismissButton = { TextButton(onClick = { show = false }) { Text("Close") } })
     }
 }
