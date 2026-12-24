@@ -138,23 +138,30 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     val shops = remember(refresh) { database.allShops() }
     val totalDue = shops.sumOf { it.totalDue }
     val collected = shops.sumOf { it.collection }
-    val expenses = shops.sumOf { it.expense }
+    val today = database.dailySummary()
+    var showToday by remember { mutableStateOf(true) }
     val pending = shops.sumOf { (it.totalDue - it.collection).coerceAtLeast(0.0) }
     val positiveDue = shops.sumOf { it.totalDue.coerceAtLeast(0.0) }
     val recovered = shops.sumOf { it.collection.coerceIn(0.0, it.totalDue.coerceAtLeast(0.0)) }
     val progress = if (positiveDue > 0) (recovered / positiveDue).toFloat().coerceIn(0f, 1f) else 0f
     Spacer(Modifier.height(24.dp))
     Text("ABD COLLECTS", fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-    Text("Consistency creates progress.", fontSize = 12.sp, fontStyle = FontStyle.Italic, color = theme.accent)
+    val quotes = listOf("Consistency creates progress.", "Every detail matters.", "Small steps build lasting results.", "Stay focused on what matters.", "Discipline delivers results.", "Make today count.", "Progress begins with action.")
+    val quoteIndex = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).dayOfYear % quotes.size
+    Text(quotes[quoteIndex], fontSize = 12.sp, fontStyle = FontStyle.Italic, color = theme.accent)
     Spacer(Modifier.height(20.dp))
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
         Column(Modifier.padding(20.dp)) {
-            Text("WEEKLY COLLECTION", fontSize = 11.sp, letterSpacing = 1.5.sp, color = theme.accent)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = showToday, onClick = { showToday = true }, label = { Text("Today") })
+                FilterChip(selected = !showToday, onClick = { showToday = false }, label = { Text("This week") })
+            }
+            Text(if (showToday) "NET AMOUNT TODAY" else "WEEKLY COLLECTION", fontSize = 11.sp, letterSpacing = 1.5.sp, color = theme.accent)
             Spacer(Modifier.height(8.dp))
-            Text(money(collected), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(money(if (showToday) today.netCollection else collected), fontSize = 32.sp, fontWeight = FontWeight.Bold)
             Text(database.activeWeek()?.let { "Week of $it" } ?: "No active week", fontSize = 12.sp)
             Spacer(Modifier.height(18.dp))
-            listOf("Total due" to totalDue, "Shop expenses" to expenses, "Pending" to pending).forEach { item ->
+            (if (showToday) listOf("Collection" to today.collections, "Commission" to today.commissions, "Expenses" to today.expenses, "Weekly pending" to pending) else listOf("Total due" to totalDue, "Collected" to collected, "Pending" to pending)).forEach { item ->
                 HorizontalDivider(color = theme.accent.copy(alpha = 0.15f))
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(item.first, Modifier.weight(1f), fontSize = 13.sp)
