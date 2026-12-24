@@ -118,6 +118,7 @@ private fun AbdApp() {
                     "Home" -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { HomeScreen(theme, compactDashboard) { selectedTab = it } }
                     "Shops" -> ShopsScreen(database, theme)
                     "Work Done" -> WorkDoneScreen(database, theme)
+                    "Import Center" -> ImportCenterScreen(database, theme) { selectedTab = "Shops" }
                     "Payments" -> PaymentsScreen(database, theme)
                     "Cash Submit" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         Spacer(Modifier.height(22.dp))
@@ -193,6 +194,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
         }
     }
     Spacer(Modifier.height(20.dp))
+    OutlinedButton(onClick = { onNavigate("Import Center") }, modifier = Modifier.fillMaxWidth()) { Text("Import Center") }
     OutlinedButton(onClick = { onNavigate("Work Done") }, modifier = Modifier.fillMaxWidth()) {
         Text("Work Done")
     }
@@ -835,4 +837,104 @@ private fun WorkDoneScreen(database: AbdDatabase, theme: AppTheme) {
             }) { Text("Save request") }
         }, dismissButton = { TextButton(onClick = { add = false }) { Text("Cancel") } })
     }
+}
+
+@Composable
+private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekly: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var fingerprint by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<List<Triple<String, Double, Double>>>(emptyList()) }
+    val collectionPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                try {
+                    val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val out = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            while (true) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                require(out.size() + n <= 16 * 1024 * 1024) { "File too large" }
+                                out.write(buffer, 0, n)
+                            }
+                            out.toByteArray()
+                        } ?: error("Cannot open file")
+                        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+                        val shops = database.allShops()
+                        val rows = WeeklyExcel.readCollections(bytes.inputStream()).map { row ->
+                            val shop = if (row.pos.isNotBlank()) shops.singleOrNull { it.posId == row.pos } else shops.singleOrNull { it.shopName.trim().equals(row.name.trim(), true) }
+                            require(shop != null) { "Unknown or ambiguous shop: ${row.name}" }
+                            require(shop.shopName.trim().equals(row.name.trim(), true)) { "POS/name mismatch: ${row.name}" }
+                            Triple(shop.posId, row.amount, row.expense)
+                        }
+                        require(rows.map { it.first }.distinct().size == rows.size) { "Duplicate POS in file" }
+                        hash to rows
+                    }
+                    fingerprint = result.first
+                    preview = result.second
+                    message = ""
+                } catch (e: Exception) { message = e.message ?: "Import failed" }
+                finally { busy = false }
+            }
+        }
+    }
+    val pdfPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            busy = true
+            scope.launch {
+                try {
+                    val valid = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        uris.count { uri -> runCatching {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                val header = ByteArray(5)
+                                java.io.DataInputStream(input).readFully(header)
+                                String(header, Charsets.US_ASCII) == "%PDF-"
+                            } ?: false
+                        }.getOrDefault(false) }
+                    }
+                    message = "$valid of ${uris.size} PDF files readable. Invoice extraction is not yet enabled; no balances changed."
+                } finally { busy = false }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(12.dp))
+        Text("Import Center", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Review documents before updating records", fontSize = 12.sp)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = openWeekly, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Weekly balance Excel") }
+                Text("Opens the weekly import in Shops.", fontSize = 11.sp)
+                OutlinedButton(onClick = { collectionPicker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Collection Excel") }
+                OutlinedButton(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Single / bulk PDF invoices") }
+                Text("PDF readability check only", fontSize = 11.sp)
+                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("Special target bonus Excel") }
+                Text("Awaiting company spreadsheet format", fontSize = 11.sp)
+            }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (message.isNotBlank()) Text(message, color = theme.accent)
+    }
+    if (preview.isNotEmpty()) AlertDialog(onDismissRequest = { preview = emptyList() }, title = { Text("Review collection import") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("Entries: ${preview.size}")
+            Text("Collection: " + money(preview.sumOf { it.second }))
+            Text("Expenses: " + money(preview.sumOf { it.third }))
+            Text("Import as new transactions today. Expenses use the Other category.", fontSize = 12.sp)
+            preview.take(15).forEach { row -> Text("POS ${row.first}: " + money(row.second), fontSize = 12.sp) }
+        }
+    }, confirmButton = {
+        TextButton(onClick = {
+            try {
+                database.importCollectionEntries(preview, fingerprint)
+                message = "Collection import saved."
+                preview = emptyList()
+            } catch (e: Exception) { message = e.message ?: "Import failed"; preview = emptyList() }
+        }) { Text("Confirm import") }
+    }, dismissButton = { TextButton(onClick = { preview = emptyList() }) { Text("Cancel") } })
 }
