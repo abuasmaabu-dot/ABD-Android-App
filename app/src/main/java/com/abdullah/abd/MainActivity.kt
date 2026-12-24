@@ -805,7 +805,7 @@ private fun ShortagePanel(database: AbdDatabase, theme: AppTheme) {
 }
 
 @Composable
-private fun WorkDoneScreen(database: AbdDatabase, theme: AppTheme) {
+private fun ColumnScope.WorkDoneScreen(database: AbdDatabase, theme: AppTheme) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("abd_work_requests", android.content.Context.MODE_PRIVATE) }
     var refresh by remember { mutableIntStateOf(0) }
