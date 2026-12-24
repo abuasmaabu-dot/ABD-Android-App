@@ -56,7 +56,21 @@ private val themes = listOf(
     AppTheme("Crimson Black", Color(0xFF0E0B0C), Color(0xFF24191D), Color(0xFFFF3B50)),
     AppTheme("Black & Neon Lime", Color(0xFF080A07), Color(0xFF181E13), Color(0xFFC4FF00)),
     AppTheme("Carbon Lime", Color(0xFF111311), Color(0xFF222720), Color(0xFFA3E635)),
-    AppTheme("Obsidian Platinum", Color(0xFF050505), Color(0xFF171717), Color(0xFFC4C9D5))
+    AppTheme("Obsidian Platinum", Color(0xFF050505), Color(0xFF171717), Color(0xFFC4C9D5)),
+    AppTheme("Burgundy Private Banking", Color(0xFFF4F0EB), Color(0xFFFFFFFF), Color(0xFF63102D)),
+    AppTheme("Arctic Glass", Color(0xFFEAF1F8), Color(0xFFFFFFFF), Color(0xFF225DA0)),
+    AppTheme("Midnight Sapphire", Color(0xFF080F20), Color(0xFF142039), Color(0xFF729BEE)),
+    AppTheme("Emerald Reserve", Color(0xFF071710), Color(0xFF14281F), Color(0xFF65C59A)),
+    AppTheme("Titanium Executive", Color(0xFF202328), Color(0xFF30353C), Color(0xFFB9C5D1)),
+    AppTheme("Royal Amethyst", Color(0xFF160E24), Color(0xFF261B38), Color(0xFFB69AE8)),
+    AppTheme("Crimson Signature", Color(0xFF19090D), Color(0xFF30151B), Color(0xFFE05D71)),
+    AppTheme("Ivory Prestige", Color(0xFFF3EFE6), Color(0xFFFFFFFF), Color(0xFF796A53)),
+    AppTheme("Mocha Reserve", Color(0xFF201713), Color(0xFF362822), Color(0xFFD1AC91)),
+    AppTheme("Petrol Blue", Color(0xFF071C23), Color(0xFF133039), Color(0xFF65B9C6)),
+    AppTheme("Slate Corporate", Color(0xFF17202B), Color(0xFF253343), Color(0xFF91AAC8)),
+    AppTheme("Forest Heritage", Color(0xFF142017), Color(0xFF26382B), Color(0xFFA4BF8B)),
+    AppTheme("Copper Noir", Color(0xFF12100F), Color(0xFF26201D), Color(0xFFC58E71)),
+    AppTheme("Pearl Silver", Color(0xFFE8EAEE), Color(0xFFFFFFFF), Color(0xFF64748B))
 )
 
 class MainActivity : ComponentActivity() {
@@ -91,9 +105,9 @@ private fun AbdApp() {
     CompositionLocalProvider(LocalDensity provides Density(deviceDensity.density, deviceDensity.fontScale * fontPercent / 100f)) {
     MaterialTheme(typography = appTypography(appFont, typeStyle), colorScheme = darkColorScheme(
         background = theme.background, surface = theme.panel, primary = theme.accent,
-        onPrimary = Color(0xFF08090C), secondaryContainer = theme.accent.copy(alpha = 0.18f), onSecondaryContainer = theme.accent,
-        onBackground = if (selectedTheme == 2) Color(0xFF17202A) else Color.White,
-        onSurface = if (selectedTheme == 2) Color(0xFF17202A) else Color.White
+        onPrimary = if (selectedTheme in listOf(2,11,12,18,24)) Color.White else Color(0xFF08090C), secondaryContainer = theme.accent.copy(alpha = 0.18f), onSecondaryContainer = theme.accent,
+        onBackground = if (selectedTheme in listOf(2,11,12,18,24)) Color(0xFF17202A) else Color.White,
+        onSurface = if (selectedTheme in listOf(2,11,12,18,24)) Color(0xFF17202A) else Color.White
     )) {
         Scaffold(
             containerColor = theme.background,
@@ -115,7 +129,7 @@ private fun AbdApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 when (selectedTab) {
-                    "Home" -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { HomeScreen(theme, compactDashboard) { selectedTab = it } }
+                    "Home" -> Column(Modifier.weight(1f).fillMaxWidth().dashboardGraphic(graphic, intensity).verticalScroll(rememberScrollState())) { HomeScreen(theme, compactDashboard) { selectedTab = it } }
                     "Shops" -> ShopsScreen(database, theme)
                     "Work Done" -> WorkDoneScreen(database, theme)
                     "Import Center" -> ImportCenterScreen(database, theme) { selectedTab = "Shops" }
@@ -155,7 +169,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     Text("ABD COLLECTS", fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     val quotes = listOf("Consistency creates progress.", "Every detail matters.", "Small steps build lasting results.", "Stay focused on what matters.", "Discipline delivers results.", "Make today count.", "Progress begins with action.")
     val quoteIndex = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).dayOfYear % quotes.size
-    Text(quotes[quoteIndex], fontSize = 12.sp, fontStyle = FontStyle.Italic, color = theme.accent)
+    if (context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE).getBoolean("daily_quote", true)) Text(quotes[quoteIndex], fontSize = 12.sp, fontStyle = FontStyle.Italic, color = theme.accent)
     Spacer(Modifier.height(20.dp))
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
         Column(Modifier.padding(20.dp)) {
@@ -558,9 +572,16 @@ private fun appTypography(family: FontFamily, style: Int): Typography {
 
 @Composable
 private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, compactDashboard: Boolean, onCompactDashboard: (Boolean) -> Unit, fontPercent: Int, graphic: Int, intensity: Int, onGraphic: (Int) -> Unit, onIntensity: (Int) -> Unit, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
+    val prefs = LocalContext.current.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE)
+    var quote by remember { mutableStateOf(prefs.getBoolean("daily_quote", true)) }
     Spacer(Modifier.height(26.dp))
     Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("Choose your interface style and typography", color = Color.Gray)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Daily motivational quote", modifier = Modifier.weight(1f))
+        Switch(checked = quote, onCheckedChange = { quote = it; prefs.edit().putBoolean("daily_quote", it).apply() })
+    }
+    OutlinedButton(onClick = { onSelect(10); onFontSelect(20); onFontPercent(100); onTypeStyle(1); onGraphic(0); onIntensity(30); onCompactDashboard(false); quote = true; prefs.edit().putBoolean("daily_quote", true).apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restore default appearance") }
     Spacer(Modifier.height(20.dp))
     Text("FONT SIZE: $fontPercent%", fontWeight = FontWeight.Bold)
     Slider(value = fontPercent.toFloat(), onValueChange = { onFontPercent(it.roundToInt()) }, valueRange = 85f..120f, steps = 34)
@@ -617,7 +638,7 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
                 Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(22.dp).background(item.accent, RoundedCornerShape(7.dp)))
                     Spacer(Modifier.width(12.dp))
-                    Text(item.name, Modifier.weight(1f), color = if (index == 2) Color.DarkGray else Color.White)
+                    Text(item.name, Modifier.weight(1f), color = if (index in listOf(2,11,12,18,24)) Color.DarkGray else Color.White)
                     if (selected == index) Icon(Icons.Default.CheckCircle, null, tint = item.accent)
                 }
             }
