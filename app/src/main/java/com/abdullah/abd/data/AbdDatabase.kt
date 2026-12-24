@@ -436,6 +436,32 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         }
     }
 
+    fun recordMonthlyWifi(posId: String, coveredPos: List<String>, amount: Double) {
+        requireOpenWeek()
+        val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai"))
+        require(date.dayOfMonth in 18..24) { "WiFi payment window is the 18th to 24th" }
+        require(amount.isFinite() && amount > 0) { "Enter a valid WiFi allowance" }
+        val ids = (coveredPos + posId).distinct().sorted()
+        val month = java.time.YearMonth.from(date).toString()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            ids.forEach { id ->
+                require(getShop(id) != null) { "Unknown POS: $id" }
+                val paid = db.rawQuery("SELECT note FROM expenses WHERE category = 'Wi-Fi' AND note LIKE ?", arrayOf("WIFI:$month:%")).use { cursor ->
+                    var found = false
+                    while (cursor.moveToNext()) {
+                        if (id in cursor.getString(0).substringAfter("WIFI:$month:").split(",")) found = true
+                    }
+                    found
+                }
+                require(!paid) { "WiFi already paid this month for POS $id" }
+            }
+            recordExpense(posId, amount, "WIFI:$month:" + ids.joinToString(","), "Wi-Fi")
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     fun recordBonusPayment(posId: String, sales: Double, percentage: Double, special: Boolean) {
         requireOpenWeek()
         require(sales.isFinite() && sales > 0 && percentage.isFinite() && percentage > 0 && percentage <= 100) { "Invalid sales or percentage" }
