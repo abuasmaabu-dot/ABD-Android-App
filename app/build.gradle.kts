@@ -56,19 +56,33 @@ tasks.register("downloadTypographyFonts") {
             "spacegrotesk_abd.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
             "lexend_abd.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/lexend/Lexend%5Bwght%5D.ttf"
         )
+        fun downloadWithRetry(url: String, target: File) {
+            if (target.exists() && target.length() > 0L) return
+            val temp = File(target.parentFile, target.name + ".part")
+            var failure: Exception? = null
+            repeat(5) { attempt ->
+                try {
+                    val connection = URL(url).openConnection()
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 30000
+                    connection.setRequestProperty("User-Agent", "ABD-Android-Build")
+                    connection.getInputStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
+                    check(temp.length() > 0L)
+                    java.nio.file.Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    return
+                } catch (e: Exception) {
+                    failure = e
+                    temp.delete()
+                    if (attempt < 4) Thread.sleep(2000L * (1L shl attempt))
+                }
+            }
+            throw GradleException("Cannot download ${target.name}", failure)
+        }
         fontSources.forEach { (fileName, sourceUrl) ->
             val licenseDir = layout.projectDirectory.dir("src/main/assets/font_licenses").asFile
             licenseDir.mkdirs()
-            val license = File(licenseDir, fileName.removeSuffix(".ttf") + ".txt")
-            if (!license.exists() || license.length() == 0L) {
-                URL(sourceUrl.substringBeforeLast("/") + "/OFL.txt").openStream().use { input -> license.outputStream().use { input.copyTo(it) } }
-            }
-            val target = fontDir.file(fileName).asFile
-            if (!target.exists() || target.length() == 0L) {
-                URL(sourceUrl).openStream().use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
-            }
+            downloadWithRetry(sourceUrl.substringBeforeLast("/") + "/OFL.txt", File(licenseDir, fileName.removeSuffix(".ttf") + ".txt"))
+            downloadWithRetry(sourceUrl, fontDir.file(fileName).asFile)
         }
     }
 }
