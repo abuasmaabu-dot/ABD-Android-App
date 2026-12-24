@@ -45,6 +45,7 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 
 data class AppTheme(val name: String, val background: Color, val panel: Color, val accent: Color)
+private val openingColors = listOf(Color(0xFF050505), Color(0xFF21090D), Color(0xFF080F20), Color(0xFF071710), Color(0xFF202328), Color(0xFF160E24), Color(0xFF201713), Color(0xFF071C23), Color(0xFF17202B), Color(0xFF12100F))
 private val themes = listOf(
     AppTheme("Midnight Blue", Color(0xFF081426), Color(0xFF13243B), Color(0xFF5EA8FF)),
     AppTheme("Black & Green", Color(0xFF080B09), Color(0xFF171F19), Color(0xFF35D07F)),
@@ -77,10 +78,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var opening by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); opening = false }
-            if (opening) Box(Modifier.fillMaxSize().background(Color(0xFF21090D)), contentAlignment = Alignment.Center) {
-                Image(painterResource(R.drawable.abd_official_logo), contentDescription = "ABD COLLECTS", modifier = Modifier.fillMaxWidth().padding(24.dp), contentScale = ContentScale.Fit)
+            val prefs = remember { getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
+            val openingStyle = remember { prefs.getInt("opening_style", 0).coerceIn(0, 9) }
+            val openingEnabled = remember { prefs.getBoolean("opening_enabled", true) }
+            var opening by remember { mutableStateOf(openingEnabled) }
+            LaunchedEffect(Unit) { if (openingEnabled) kotlinx.coroutines.delay(1500); opening = false }
+            if (opening) Box(Modifier.fillMaxSize().background(openingColors[openingStyle]), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                    Image(painterResource(R.drawable.abd_official_logo), contentDescription = "ABD COLLECTS", modifier = Modifier.fillMaxWidth(0.7f), contentScale = ContentScale.Fit)
+                    Spacer(Modifier.height(18.dp))
+                    Text("ABD COLLECTS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                }
             } else AbdApp()
         }
     }
@@ -574,6 +582,9 @@ private fun appTypography(family: FontFamily, style: Int): Typography {
 private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, compactDashboard: Boolean, onCompactDashboard: (Boolean) -> Unit, fontPercent: Int, graphic: Int, intensity: Int, onGraphic: (Int) -> Unit, onIntensity: (Int) -> Unit, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE)
     var quote by remember { mutableStateOf(prefs.getBoolean("daily_quote", true)) }
+    var openingEnabled by remember { mutableStateOf(prefs.getBoolean("opening_enabled", true)) }
+    var openingStyle by remember { mutableIntStateOf(prefs.getInt("opening_style", 0).coerceIn(0, 9)) }
+
     Spacer(Modifier.height(26.dp))
     Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("Choose your interface style and typography", color = Color.Gray)
@@ -583,6 +594,22 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     }
     OutlinedButton(onClick = { onSelect(10); onFontSelect(20); onFontPercent(100); onTypeStyle(1); onGraphic(0); onIntensity(30); onCompactDashboard(false); quote = true; prefs.edit().putBoolean("daily_quote", true).apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restore default appearance") }
     Spacer(Modifier.height(20.dp))
+    Text("OPENING SCREEN", fontWeight = FontWeight.Bold)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Show opening screen", modifier = Modifier.weight(1f))
+        Switch(checked = openingEnabled, onCheckedChange = { openingEnabled = it; prefs.edit().putBoolean("opening_enabled", it).apply() })
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        openingColors.forEachIndexed { index, color ->
+            Card(Modifier.size(85.dp, 100.dp).clickable { openingStyle = index; prefs.edit().putInt("opening_style", index).apply() }, colors = CardDefaults.cardColors(containerColor = color)) {
+                Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Image(painterResource(R.drawable.abd_official_logo), contentDescription = "Opening style ${index+1}", modifier = Modifier.size(42.dp))
+                    Text(if (openingStyle == index) "Selected" else "Style ${index+1}", color = Color.White, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
     Text("FONT SIZE: $fontPercent%", fontWeight = FontWeight.Bold)
     Slider(value = fontPercent.toFloat(), onValueChange = { onFontPercent(it.roundToInt()) }, valueRange = 85f..120f, steps = 34)
     TextButton(onClick = { onFontPercent(100) }) { Text("Reset to 100%") }
