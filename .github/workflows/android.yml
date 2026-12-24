@@ -3,7 +3,7 @@ name: Build ABD COLLECTS APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, abd-premium-ui ]
 
 jobs:
   build:
