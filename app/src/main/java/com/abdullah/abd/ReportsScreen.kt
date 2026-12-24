@@ -2,10 +2,10 @@ package com.abdullah.abd
 
 import android.content.Intent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,106 +14,114 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdullah.abd.data.AbdDatabase
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 
 @Composable
 fun ReportsScreen(database: AbdDatabase, theme: AppTheme) {
     val context = LocalContext.current
-    var refresh by remember { mutableIntStateOf(0) }
-    val date = remember(refresh) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val report = remember(refresh) { database.dailySummary(date) }
-    val shops = remember(refresh) { database.allShops() }
-    val expenseLines = listOf(
-        "Wi-Fi expenses" to report.wifiExpenses,
-        "Petrol expenses" to report.petrolExpenses,
-        "Parking expenses" to report.parkingExpenses,
-        "Promoters salary" to report.promotersSalary,
-        "Promoters commission" to report.promotersCommission,
-        "Legacy expenses" to report.otherExpenses
-    ).filter { it.second != 0.0 }
-    val reportText = remember(report, shops) {
-        buildString {
-            appendLine("ABD COLLECTS")
-            appendLine("DAILY COLLECTION REPORT")
-            appendLine("Date: $date")
-            appendLine("Cash collector: ABDULLAH")
-            appendLine()
-            appendLine("Collections: AED " + String.format(Locale.US, "%,.2f", report.collections))
-            appendLine("Expenses: AED " + String.format(Locale.US, "%,.2f", report.expenses))
-            appendLine("Bonus commission: AED " + String.format(Locale.US, "%,.2f", report.commissions))
-            expenseLines.forEach { (label, amount) ->
-                appendLine("$label: AED " + String.format(Locale.US, "%,.2f", amount))
-            }
-            appendLine("Net collection: AED " + String.format(Locale.US, "%,.2f", report.netCollection))
-            appendLine("Total pending: AED " + String.format(Locale.US, "%,.2f", report.pendingBalance))
-            appendLine()
-            appendLine("SHOP PENDING BALANCES")
-            shops.forEach { shop ->
-                appendLine("${shop.shopName} | POS ${shop.posId} | AED " + String.format(Locale.US, "%,.2f", (shop.totalDue - shop.collection).coerceAtLeast(0.0)))
-            }
-        }
-    }
-
-    Spacer(Modifier.height(22.dp))
-    Text("REPORTS & SUMMARY", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, color = theme.accent)
-    Text("Daily report", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-    Text(date, color = androidx.compose.ui.graphics.Color.Gray, fontSize = 13.sp)
-    Spacer(Modifier.height(16.dp))
-    Card(colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text("ABDULLAH • DAILY COLLECTION", color = theme.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            ReportLine("Total collections", report.collections)
-            ReportLine("Total expenses", report.expenses)
-            ReportLine("Bonus commission", report.commissions)
-            expenseLines.forEach { (label, amount) -> ReportLine(label, amount) }
-            HorizontalDivider(Modifier.padding(vertical = 9.dp))
-            ReportLine("NET COLLECTION", report.netCollection, true)
-            ReportLine("TOTAL PENDING", report.pendingBalance, true)
-        }
-    }
-    Spacer(Modifier.height(14.dp))
-    Button(
-        onClick = {
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "ABD COLLECTS Daily Report - $date")
-                putExtra(Intent.EXTRA_TEXT, reportText)
-            }
-            context.startActivity(Intent.createChooser(send, "Share daily report"))
-        },
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = androidx.compose.ui.graphics.Color(0xFF101216))
-    ) {
-        Icon(Icons.Default.Share, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text("Share daily report")
-    }
-    Spacer(Modifier.height(14.dp))
-    Text("SHOP-WISE PENDING", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp, color = theme.accent)
-    Spacer(Modifier.height(8.dp))
-    androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-        items(shops.size) { index ->
-            val shop = shops[index]
-            Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
-                Row(Modifier.fillMaxWidth().padding(13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text(shop.shopName, fontWeight = FontWeight.Bold)
-                        Text("POS ID: ${shop.posId}", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 11.sp)
+    val today = LocalDate.now(ZoneId.of("Asia/Dubai"))
+    val week = database.activeWeek() ?: today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.FRIDAY)).toString()
+    val names = listOf("Daily collection", "Daily cash submission", "Daily expense", "Weekly collection", "Weekly pending shops", "Weekly cash submission", "Week closing", "Monthly WiFi expense", "Regular bonus commission", "Special target bonus")
+    var selected by remember { mutableStateOf<Int?>(null) }
+    var report by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var template by remember { mutableStateOf("Classic Blue") }
+    val colors = mapOf("Classic Blue" to 0xFFDCE5EF, "Soft Grey" to 0xFFE3E3E3, "Warm Excel" to 0xFFF5C8AE)
+    val pdfPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) try {
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                val doc = android.graphics.pdf.PdfDocument()
+                try {
+                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                    report.lines().chunked(47).forEachIndexed { index, lines ->
+                        val page = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595,842,index+1).create())
+                        val canvas = page.canvas
+                        paint.color = colors[template]!!.toInt()
+                        canvas.drawRect(28f,28f,567f,65f,paint)
+                        paint.color = android.graphics.Color.BLACK
+                        paint.textSize = 14f
+                        canvas.drawText("ABD COLLECTS",36f,51f,paint)
+                        paint.textSize = 9f
+                        lines.forEachIndexed { row, line ->
+                            val clipped = if (line.length > 105) line.take(102)+"..." else line
+                            canvas.drawText(clipped,30f,83f+row*15f,paint)
+                        }
+                        canvas.drawText("Page ${index+1}",510f,820f,paint)
+                        doc.finishPage(page)
                     }
-                    Text("AED " + String.format(Locale.US, "%,.2f", (shop.totalDue - shop.collection).coerceAtLeast(0.0)), color = theme.accent, fontWeight = FontWeight.Bold)
+                    doc.writeTo(output)
+                } finally { doc.close() }
+            } ?: error("Cannot open output")
+            error = "PDF saved."
+        } catch (e: Exception) { error = e.message ?: "PDF export failed" }
+    }
+    fun amount(n: Double) = String.format(Locale.US,"%,.2f",n)
+    fun buildReport(index: Int): String {
+        val start = when(index) { 0,1,2 -> today.toString(); 7 -> today.withDayOfMonth(1).toString(); else -> week }
+        val end = if(index in 0..2 || index == 7) today.toString() else LocalDate.parse(week).plusDays(6).toString()
+        val kind = when(index) { 0,3 -> "collection"; 1,5 -> "cash"; 2 -> "expense"; 7 -> "wifi"; 8 -> "regular"; 9 -> "special"; else -> "" }
+        return buildString {
+            appendLine(names[index].uppercase(Locale.US))
+            appendLine("$start to $end | ABDULLAH | AED")
+            appendLine()
+            if (index == 4 || index == 6) {
+                appendLine("Current active-week shop balances (not archived)")
+                appendLine("POS | SHOP | DUE | COLLECTION | PENDING")
+                database.allShops().filter { index == 6 || it.totalDue-it.collection > 0.005 }.forEach {
+                    appendLine("${it.posId} | ${it.shopName} | ${amount(it.totalDue)} | ${amount(it.collection)} | ${amount((it.totalDue-it.collection).coerceAtLeast(0.0))}")
+                }
+                appendLine("Week closed: ${database.isActiveWeekClosed()}")
+            } else {
+                appendLine(when(kind) {
+                    "collection" -> "DATE | POS | COLLECTION"
+                    "cash" -> "DATE | EXPECTED | SUBMITTED | SHORTAGE"
+                    "expense" -> "DATE | CATEGORY | POS | AMOUNT"
+                    else -> "DATE | POS | AMOUNT | REFERENCE"
+                })
+                val rows = database.reportLedger(kind,start,end)
+                rows.forEach { appendLine(it.joinToString(" | ")) }
+                if (rows.isEmpty()) appendLine("No entries")
+                if (kind == "collection") {
+                    val days = generateSequence(LocalDate.parse(start)) { it.plusDays(1) }.takeWhile { !it.isAfter(LocalDate.parse(end)) }.map { database.dailySummary(it.toString()) }.toList()
+                    appendLine()
+                    appendLine("TOTAL COLLECTION: " + amount(days.sumOf { it.collections }))
+                    appendLine("TOTAL COMMISSION: " + amount(days.sumOf { it.commissions }))
+                    appendLine("EXPENSES: " + amount(days.sumOf { it.expenses }))
+                    appendLine("NET AMOUNT: " + amount(days.sumOf { it.netCollection }))
                 }
             }
         }
     }
-}
-
-@Composable
-private fun ReportLine(label: String, amount: Double, bold: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium)
-        Text("AED " + String.format(Locale.US, "%,.2f", amount), fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(14.dp))
+    Text("Reports Center", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    if (selected == null) {
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(names.indices.toList()) { index ->
+                OutlinedButton(onClick = {
+                    try { report = buildReport(index); selected = index; error = "" }
+                    catch (e: Exception) { error = e.message ?: "Report failed" }
+                }, modifier = Modifier.fillMaxWidth()) { Text(names[index]) }
+            }
+        }
+    } else {
+        TextButton(onClick = { selected = null }) { Text("Back to reports") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            colors.keys.forEach { name -> FilterChip(selected = template == name, onClick = { template = name }, label = { Text(name, fontSize = 10.sp) }) }
+        }
+        Surface(Modifier.weight(1f).fillMaxWidth(), color = androidx.compose.ui.graphics.Color.White) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+                Text("ABD COLLECTS", color = androidx.compose.ui.graphics.Color.Black, fontWeight = FontWeight.Bold)
+                Text(report, color = androidx.compose.ui.graphics.Color.Black, fontSize = 11.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { pdfPicker.launch("ABD-${names[selected!!].replace(' ','-')}-$today.pdf") }, modifier = Modifier.weight(1f)) { Text("Save PDF") }
+            OutlinedButton(onClick = {
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT,report) },"Share report"))
+            }, modifier = Modifier.weight(1f)) { Text("Share text") }
+        }
     }
+    if (error.isNotBlank()) Text(error, fontSize = 12.sp, color = theme.accent)
 }
