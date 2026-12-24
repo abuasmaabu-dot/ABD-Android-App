@@ -36,8 +36,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
     Spacer(Modifier.height(22.dp))
-    Text("PAYMENT CENTRE", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = theme.accent)
-    Text("Payments", fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+    Text("Payments", fontSize = 24.sp, fontWeight = FontWeight.Bold)
     Text("Collections, expenses & commissions", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 13.sp)
     Spacer(Modifier.height(18.dp))
 
@@ -45,8 +44,18 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
         Column(Modifier.padding(16.dp)) {
             Text("TODAY'S OVERVIEW", fontWeight = FontWeight.Bold, color = theme.accent, fontSize = 11.sp, letterSpacing = 1.6.sp)
             Spacer(Modifier.height(7.dp))
-            SummaryLine("Total collection", summary.collections, true, true)
-            SummaryLine("Bonus commission", summary.commissions, true, true)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("COLLECTION", fontSize = 11.sp, color = theme.accent)
+                    Text(String.format(Locale.US, "AED %,.2f", summary.collections), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("NET AMOUNT", fontSize = 11.sp, color = theme.accent)
+                    Text(String.format(Locale.US, "AED %,.2f", summary.netCollection), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            SummaryLine("Commission paid", summary.commissions, true)
             var expenseMenuExpanded by remember { mutableStateOf(false) }
             var addingCategory by remember { mutableStateOf(false) }
             var categoryName by remember { mutableStateOf("") }
@@ -102,10 +111,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
                 }, modifier = Modifier.fillMaxWidth(), enabled = drafts.values.any { it.isNotBlank() }) { Text("Save Expenses") }
                 TextButton(onClick = { expenseMenuExpanded = false }) { Text("Collapse") }
             }
-            breakdown.forEach { (label, amount) -> SummaryLine(label, amount) }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SummaryLine("NET AMOUNT", summary.netCollection, true, true)
-            SummaryLine("Total pending", summary.pendingBalance, true, true)
+            if (expenseMenuExpanded) breakdown.forEach { (label, amount) -> SummaryLine(label, amount) }
         }
     }
     Spacer(Modifier.height(14.dp))
@@ -121,27 +127,8 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
             Text("Expense")
         }
     }
-    CashSubmissionSection(database, theme) { savedMessage ->
-        message = savedMessage
-        refresh++
-    }
-    Spacer(Modifier.height(14.dp))
-    if (shops.isEmpty()) {
-        Text("Add shops first in the Shops tab to record collections.", color = androidx.compose.ui.graphics.Color.Gray, modifier = Modifier.padding(top = 16.dp))
-    } else {
-        Text("SHOP BALANCES", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.6.sp, color = theme.accent, modifier = Modifier.padding(top = 20.dp, bottom = 9.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 16.dp)) {
-            shops.forEach { shop ->
-                Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(17.dp)) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(shop.shopName, fontWeight = FontWeight.SemiBold)
-                        Text("POS: ${shop.posId}", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 11.sp)
-                        SummaryLine("Pending", (shop.totalDue - shop.collection).coerceAtLeast(0.0), true)
-                    }
-                }
-            }
-        }
-    }
+    Spacer(Modifier.height(18.dp))
+    if (shops.isEmpty()) Text("Add shops first to record collections.", fontSize = 13.sp)
 
     }
     if (showCollection) {
