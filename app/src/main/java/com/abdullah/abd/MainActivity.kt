@@ -99,8 +99,8 @@ private fun AbdApp() {
             containerColor = theme.background,
             bottomBar = {
                 NavigationBar(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).then(Modifier.background(theme.panel, RoundedCornerShape(28.dp))).then(Modifier.clip(RoundedCornerShape(28.dp))), containerColor = theme.panel, tonalElevation = 0.dp) {
-                    val tabs = listOf("Home", "Shops", "Payments", "Reports", "Settings")
-                    val icons = listOf(Icons.Default.Home, Icons.Default.Store, Icons.Default.Payments, Icons.Default.Assessment, Icons.Default.Settings)
+                    val tabs = listOf("Home", "Shops", "Payments", "Cash Submit", "Reports", "Settings")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Store, Icons.Default.Payments, Icons.Default.AccountBalanceWallet, Icons.Default.Assessment, Icons.Default.Settings)
                     tabs.forEachIndexed { index, tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
@@ -118,6 +118,11 @@ private fun AbdApp() {
                     "Home" -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { HomeScreen(theme, compactDashboard) { selectedTab = it } }
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
+                    "Cash Submit" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        Spacer(Modifier.height(22.dp))
+                        Text("Cash Submit", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        CashSubmissionSection(database, theme) { }
+                    }
                     "Reports" -> {
                         WeeklyClosingPanel(database, theme) { }
                         ReportsScreen(database, theme)
