@@ -1,5 +1,7 @@
 import java.net.URL
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 plugins {
     id("com.android.application")
@@ -68,7 +70,7 @@ tasks.register("downloadTypographyFonts") {
                     connection.setRequestProperty("User-Agent", "ABD-Android-Build")
                     connection.getInputStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
                     check(temp.length() > 0L)
-                    java.nio.file.Files.move(temp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
                     return
                 } catch (e: Exception) {
                     failure = e
