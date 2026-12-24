@@ -441,6 +441,28 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         }
     }
 
+    fun importCollectionEntries(rows: List<Triple<String, Double, Double>>, fingerprint: String) {
+        requireOpenWeek()
+        require(rows.isNotEmpty() && rows.map { it.first }.distinct().size == rows.size) { "Empty import or duplicate POS IDs" }
+        require(fingerprint.matches(Regex("[a-f0-9]{64}"))) { "Invalid import fingerprint" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("CREATE TABLE IF NOT EXISTS collection_imports (fingerprint TEXT PRIMARY KEY, imported_at TEXT NOT NULL)")
+            require(!db.rawQuery("SELECT 1 FROM collection_imports WHERE fingerprint = ?", arrayOf(fingerprint)).use { it.moveToFirst() }) { "This collection file was already imported" }
+            rows.forEach { (pos, amount, expense) ->
+                val shop = getShop(pos) ?: error("Unknown POS $pos")
+                val balance = shop.totalDue - shop.collection
+                require(amount.isFinite() && expense.isFinite() && expense >= 0) { "Invalid amount for POS $pos" }
+                require(amount == 0.0 || (amount > 0 && amount <= balance + 0.000001) || (amount < 0 && balance < 0 && amount >= balance - 0.000001)) { "Collection exceeds remaining balance for POS $pos" }
+                if (amount != 0.0) recordCollection(pos, amount, 0.0, "Excel import:$fingerprint")
+                if (expense > 0) recordExpense(pos, expense, "Excel import:$fingerprint", "Other")
+            }
+            db.insertOrThrow("collection_imports", null, ContentValues().apply { put("fingerprint", fingerprint); put("imported_at", now()) })
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     fun recordMonthlyWifi(posId: String, coveredPos: List<String>, amount: Double) {
         requireOpenWeek()
         val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai"))
