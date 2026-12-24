@@ -19,7 +19,7 @@ import java.time.ZoneId
 import java.util.Locale
 
 @Composable
-fun ReportsScreen(database: AbdDatabase, theme: AppTheme) {
+fun ColumnScope.ReportsScreen(database: AbdDatabase, theme: AppTheme) {
     val context = LocalContext.current
     val today = LocalDate.now(ZoneId.of("Asia/Dubai"))
     val week = database.activeWeek() ?: today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.FRIDAY)).toString()
