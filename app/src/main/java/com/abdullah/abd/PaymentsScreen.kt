@@ -128,6 +128,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
         }
     }
     Spacer(Modifier.height(18.dp))
+    BonusPaymentPanel(database, shops, theme) { refresh++ }
     if (shops.isEmpty()) Text("Add shops first to record collections.", fontSize = 13.sp)
 
     }
@@ -270,4 +271,76 @@ private fun ExpenseDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+@Composable
+private fun BonusPaymentPanel(database: AbdDatabase, shops: List<ShopRecord>, theme: AppTheme, onSaved: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
+    var specialEnabled by remember { mutableStateOf(prefs.getBoolean("special_bonus_enabled", false)) }
+    var mode by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf("") }
+    val groups = listOf(
+        Triple("Biba", listOf("1231", "2132"), 5.0),
+        Triple("Zaman", listOf("3925", "2342"), 5.0),
+        Triple("Abdul Samad Star", listOf("1279"), 3.0),
+        Triple("Sabkha", listOf("1179", "3751", "1809"), 5.0),
+        Triple("Gharib", listOf("1383", "1912"), 3.0)
+    )
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Bonus commission", fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = { mode = "Regular" }, modifier = Modifier.fillMaxWidth()) { Text("Regular bonus commission") }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Special Target Bonus", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                Switch(checked = specialEnabled, onCheckedChange = { specialEnabled = it; prefs.edit().putBoolean("special_bonus_enabled", it).apply() })
+            }
+            if (specialEnabled) OutlinedButton(onClick = { mode = "Special" }, modifier = Modifier.fillMaxWidth()) { Text("Record special bonus") }
+            if (message.isNotBlank()) Text(message, fontSize = 12.sp, color = theme.accent)
+        }
+    }
+    mode?.let { kind ->
+        val special = kind == "Special"
+        var selected by remember(kind) { mutableStateOf("") }
+        var expanded by remember(kind) { mutableStateOf(false) }
+        var sales by remember(kind) { mutableStateOf("") }
+        var percent by remember(kind) { mutableStateOf("") }
+        var error by remember(kind) { mutableStateOf("") }
+        val group = groups.firstOrNull { it.first == selected }
+        val rate = if (special) percent.toDoubleOrNull() else group?.third
+        val total = sales.toDoubleOrNull()
+        val calculated = if (total != null && rate != null && total.isFinite() && rate.isFinite() && total > 0 && rate > 0 && rate <= 100) kotlin.math.round(total * rate) / 100.0 else 0.0
+        AlertDialog(onDismissRequest = { mode = null }, title = { Text("$kind bonus commission") }, text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box {
+                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (special) shops.firstOrNull { it.posId == selected }?.shopName ?: "Select shop" else selected.ifBlank { "Select group" })
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        if (special) shops.forEach { shop ->
+                            DropdownMenuItem(text = { Text("${shop.shopName} • ${shop.posId}") }, onClick = { selected = shop.posId; expanded = false })
+                        } else groups.forEach { g ->
+                            DropdownMenuItem(text = { Text("${g.first} • ${g.third}%") }, onClick = { selected = g.first; expanded = false })
+                        }
+                    }
+                }
+                if (!special && group != null) Text("POS: " + group.second.joinToString(", "))
+                OutlinedTextField(sales, { sales = it }, label = { Text(if (special) "Total sales (AED)" else "Combined weekly sales (AED)") }, singleLine = true)
+                if (special) OutlinedTextField(percent, { percent = it }, label = { Text("Percentage") }, singleLine = true)
+                else Text("Rate: ${rate ?: 0.0}%")
+                SummaryLine("Commission payable", calculated, true)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        }, confirmButton = {
+            TextButton(enabled = selected.isNotBlank() && calculated.isFinite() && calculated > 0, onClick = {
+                try {
+                    val pos = if (special) selected else group?.second?.firstOrNull { id -> shops.any { it.posId == id } } ?: error("No registered POS in group")
+                    database.recordBonusPayment(pos, total!!, rate!!, special)
+                    message = "$kind bonus payment saved."
+                    mode = null
+                    onSaved()
+                } catch (e: Exception) { error = e.message ?: "Unable to save bonus" }
+            }) { Text("CONFIRM COMMISSION PAID") }
+        }, dismissButton = { TextButton(onClick = { mode = null }) { Text("Cancel") } })
+    }
 }
