@@ -27,6 +27,12 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
     val counts = remember { mutableStateMapOf<Int, String>().apply { denominations.forEach { put(it, "0") } } }
     val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.US))
     val expected = database.dailySummary(date.replace("/", "-")).netCollection
+    var saved by remember(date) { mutableStateOf(database.hasCashSubmission(date.replace("/", "-"))) }
+    var review by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var showPrevious by remember { mutableStateOf(false) }
+    val previous = remember(saved, date) { database.outstandingShortages().filter { it.date < date.replace("/", "-") } }
+    val previousTotal = previous.sumOf { it.remaining }
 
     val cashTotal = denominations.sumOf { d -> d.toDouble() * (counts[d]?.toIntOrNull() ?: 0) }
     val noteTotal = denominations.sumOf { counts[it]?.toIntOrNull() ?: 0 }
@@ -34,15 +40,26 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("PAYMENT SUBMISSION DETAILS", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("CASH RECONCILIATION", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submission date"); Text(date, fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total Amount", fontSize = 14.sp, fontWeight = FontWeight.Bold); Text(String.format(Locale.US, "AED %,.2f", expected), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submitted Amount", fontSize = 14.sp, fontWeight = FontWeight.Bold); Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("SHORTAGE", fontWeight = FontWeight.Bold)
-                Text(String.format(Locale.US, "AED %,.2f", shortage), fontWeight = FontWeight.ExtraBold, color = if (shortage == 0.0) theme.accent else MaterialTheme.colorScheme.error)
+                Text(if (shortage < 0) "SURPLUS" else "SHORTAGE", fontWeight = FontWeight.Bold)
+                Text(String.format(Locale.US, "AED %,.2f", kotlin.math.abs(shortage)), fontWeight = FontWeight.ExtraBold, color = if (shortage == 0.0) theme.accent else MaterialTheme.colorScheme.error)
             }
             HorizontalDivider()
+            TextButton(onClick = { showPrevious = !showPrevious }, modifier = Modifier.fillMaxWidth()) {
+                Text("Previous shortages: " + String.format(Locale.US, "AED %,.2f", previousTotal))
+            }
+            if (showPrevious) previous.forEach { item ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(item.date); Text(String.format(Locale.US, "AED %,.2f", item.remaining))
+                }
+            }
+            Text("Outstanding before settlement: " + String.format(Locale.US, "AED %,.2f", previousTotal + shortage.coerceAtLeast(0.0)), fontSize = 12.sp)
+            if (expected > 0) LinearProgressIndicator(progress = { (cashTotal / expected).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = theme.accent)
+            if (saved) Text("Today's submission is already saved.", color = theme.accent)
             Text("CASH DENOMINATION — MANUAL ENTRY", fontWeight = FontWeight.Bold, color = theme.accent)
             Text("Enter note counts. Cash total calculates automatically.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -59,6 +76,7 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
                             value = counts[denomination] ?: "0",
                             onValueChange = { value -> counts[denomination] = value.filter(Char::isDigit).take(6) },
                             modifier = Modifier.weight(0.8f).heightIn(min = 48.dp),
+                            enabled = !saved,
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, textAlign = TextAlign.Center),
                             cursorBrush = SolidColor(theme.accent),
@@ -82,24 +100,29 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
                 Text("SUBMITTED AMOUNT", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
-            Button(
-                onClick = {
+            Button(onClick = { review = true }, modifier = Modifier.fillMaxWidth(), enabled = !saved && noteTotal > 0 && expected.isFinite() && expected >= 0) { Text("Review submission") }
+            if (message.isNotBlank()) Text(message, fontSize = 12.sp, color = theme.accent)
+            if (review) AlertDialog(onDismissRequest = { review = false }, title = { Text("Confirm cash submission") }, text = {
+                Column {
+                    Text("Expected: " + String.format(Locale.US, "AED %,.2f", expected))
+                    Text("Counted: " + String.format(Locale.US, "AED %,.2f", cashTotal))
+                    Text("Notes: $noteTotal")
+                    Text((if (shortage < 0) "Surplus: " else "Shortage: ") + String.format(Locale.US, "AED %,.2f", kotlin.math.abs(shortage)))
+                }
+            }, confirmButton = {
+                TextButton(onClick = {
                     try {
-                        require(date.isNotBlank()) { "Enter the submission date." }
-                        require(expected.isFinite() && expected >= 0) { "Daily net amount cannot be negative." }
                         val saveDate = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).toString()
-                        require(saveDate == date.replace("/", "-") && kotlin.math.abs(database.dailySummary(saveDate).netCollection - expected) < 0.005) { "Daily totals changed. Reopen Payments and review before saving." }
-                        require(noteTotal > 0) { "Enter the denomination counts." }
+                        require(saveDate == date.replace("/", "-")) { "Date changed. Reopen Cash Submit." }
                         database.saveCashSubmission(saveDate, expected, cashTotal, denominations.associateWith { counts[it]?.toIntOrNull() ?: 0 })
-                        onMessage("Payment submission and denomination details saved.")
-                        denominations.forEach { counts[it] = "0" }
-                    } catch (error: Exception) {
-                        onMessage(error.message ?: "Could not save submission.")
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = noteTotal > 0 && expected.isFinite() && expected >= 0
-            ) { Text("Save submission details") }
+                        saved = true
+                        message = "Cash submission saved."
+                        onMessage(message)
+                    } catch (error: Exception) { message = error.message ?: "Could not save submission." }
+                    review = false
+                }) { Text("CONFIRM SUBMISSION") }
+            }, dismissButton = { TextButton(onClick = { review = false }) { Text("Back") } })
+
         }
     }
 }
