@@ -55,7 +55,8 @@ private val themes = listOf(
     AppTheme("Compact Manager", Color(0xFF111318), Color(0xFF1B2028), Color(0xFF56C7C2)),
     AppTheme("Crimson Black", Color(0xFF0E0B0C), Color(0xFF24191D), Color(0xFFFF3B50)),
     AppTheme("Black & Neon Lime", Color(0xFF080A07), Color(0xFF181E13), Color(0xFFC4FF00)),
-    AppTheme("Carbon Lime", Color(0xFF111311), Color(0xFF222720), Color(0xFFA3E635))
+    AppTheme("Carbon Lime", Color(0xFF111311), Color(0xFF222720), Color(0xFFA3E635)),
+    AppTheme("Obsidian Platinum", Color(0xFF050505), Color(0xFF171717), Color(0xFFC4C9D5))
 )
 
 class MainActivity : ComponentActivity() {
@@ -77,7 +78,7 @@ private fun AbdApp() {
     val preferences = remember { context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
     val database = remember { AbdDatabase(context.applicationContext) }
     var selectedTab by remember { mutableStateOf("Home") }
-    var selectedTheme by remember { mutableIntStateOf(preferences.getInt("selected_theme", 7).coerceIn(themes.indices)) }
+    var selectedTheme by remember { mutableIntStateOf(preferences.getInt("premium_theme_v1", 10).coerceIn(themes.indices)) }
     var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 20).coerceIn(0, 20)) }
     var fontPercent by remember { mutableIntStateOf(preferences.getInt("font_percent", 100).coerceIn(85, 120)) }
     var typeStyle by remember { mutableIntStateOf(preferences.getInt("type_style", 1).coerceIn(0, 3)) }
@@ -114,14 +115,14 @@ private fun AbdApp() {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 when (selectedTab) {
-                    "Home" -> Column(Modifier.weight(1f).fillMaxWidth().dashboardGraphic(graphic, intensity).verticalScroll(rememberScrollState())) { HomeScreen(theme, compactDashboard) { selectedTab = it } }
+                    "Home" -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { HomeScreen(theme, compactDashboard) { selectedTab = it } }
                     "Shops" -> ShopsScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
                     "Reports" -> {
                         WeeklyClosingPanel(database, theme) { }
                         ReportsScreen(database, theme)
                     }
-                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("selected_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, compactDashboard, { compactDashboard = it; preferences.edit().putBoolean("compact_dashboard", it).apply() }, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
+                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("premium_theme_v1", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, compactDashboard, { compactDashboard = it; preferences.edit().putBoolean("compact_dashboard", it).apply() }, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
                 }
             }
         }
@@ -139,96 +140,46 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     val collected = shops.sumOf { it.collection }
     val expenses = shops.sumOf { it.expense }
     val pending = shops.sumOf { (it.totalDue - it.collection).coerceAtLeast(0.0) }
-    Spacer(Modifier.height(16.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("ABD COLLECTS", fontSize = 13.sp, letterSpacing = 2.sp, color = theme.accent)
-            Spacer(Modifier.height(6.dp))
-            Text("Hello, Abdullah", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-            Text(database.activeWeek()?.let { "Week of $it" } ?: "Collection overview", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
-        }
-        Surface(shape = RoundedCornerShape(18.dp), color = theme.panel, modifier = Modifier.size(48.dp).clickable { onNavigate("Settings") }) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Settings, "Settings", tint = theme.accent) }
-        }
-    }
-    Spacer(Modifier.height(18.dp))
-    if (compact) {
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
-            Column(Modifier.padding(12.dp)) {
-                listOf("TOTAL DUE" to totalDue, "COLLECTED" to collected, "EXPENSES" to expenses, "PENDING" to pending).forEachIndexed { index, item ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(vertical = 7.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.first, Modifier.weight(1f), fontSize = 12.sp)
-                        Text(money(item.second), fontWeight = FontWeight.Bold, color = theme.accent)
-                    }
-                }
-            }
-        }
-    } else {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
-        Column(Modifier.fillMaxWidth().background(Brush.radialGradient(listOf(theme.accent.copy(alpha = if (theme.name == "Minimal White") 0.12f else 0.38f), theme.panel, theme.background), center = Offset(40f, 0f), radius = 950f)).drawBehind {
-                val tint = theme.accent
-                for (i in 0..5) {
-                    drawCircle(tint.copy(alpha = 0.035f + i * 0.008f), radius = size.width * (0.32f + i * 0.065f), center = Offset(size.width * 1.02f, size.height * 0.08f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
-                }
-            }.padding(22.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("WEEKLY TOTAL DUE", fontSize = 11.sp, letterSpacing = 1.5.sp)
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.Default.AccountBalanceWallet, null, tint = theme.accent)
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(money(totalDue), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = theme.accent.copy(alpha = 0.25f))
-            Spacer(Modifier.height(12.dp))
-            Text("COLLECTED", fontSize = 11.sp, letterSpacing = 1.sp)
-            Text(money(collected), fontSize = 23.sp, color = if (theme.background == Color(0xFFF3F5F7)) Color(0xFF087A50) else Color(0xFF56E2A6))
-        }
-    }
-    Spacer(Modifier.height(12.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MetricCard("EXPENSES", money(expenses), Modifier.weight(1f), theme)
-        MetricCard("PENDING", money(pending), Modifier.weight(1f), theme)
-    }
-    }
-    Spacer(Modifier.height(14.dp))
-    val paid = shops.count { it.totalDue > 0 && it.collection >= it.totalDue }
-    val partial = shops.count { it.totalDue > 0 && it.collection > 0 && it.collection < it.totalDue }
-    val unpaid = shops.count { it.totalDue > 0 && it.collection <= 0 }
     val positiveDue = shops.sumOf { it.totalDue.coerceAtLeast(0.0) }
     val recovered = shops.sumOf { it.collection.coerceIn(0.0, it.totalDue.coerceAtLeast(0.0)) }
     val progress = if (positiveDue > 0) (recovered / positiveDue).toFloat().coerceIn(0f, 1f) else 0f
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Box(Modifier.size(94.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxSize(), color = theme.accent, trackColor = theme.accent.copy(alpha = 0.12f), strokeWidth = 8.dp)
-                Text("${(progress * 100).roundToInt()}%", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(24.dp))
+    Text("ABD COLLECTS", fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    Text("Consistency creates progress.", fontSize = 12.sp, fontStyle = FontStyle.Italic, color = theme.accent)
+    Spacer(Modifier.height(20.dp))
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+        Column(Modifier.padding(20.dp)) {
+            Text("WEEKLY COLLECTION", fontSize = 11.sp, letterSpacing = 1.5.sp, color = theme.accent)
+            Spacer(Modifier.height(8.dp))
+            Text(money(collected), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(database.activeWeek()?.let { "Week of $it" } ?: "No active week", fontSize = 12.sp)
+            Spacer(Modifier.height(18.dp))
+            listOf("Total due" to totalDue, "Shop expenses" to expenses, "Pending" to pending).forEach { item ->
+                HorizontalDivider(color = theme.accent.copy(alpha = 0.15f))
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(item.first, Modifier.weight(1f), fontSize = 13.sp)
+                    Text(money(item.second), fontWeight = FontWeight.SemiBold)
+                }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Collection progress", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Paid  $paid", color = if (theme.name == "Minimal White") Color(0xFF087A50) else Color(0xFF56E2A6), fontSize = 12.sp)
-                Text("Partial  $partial", fontSize = 12.sp)
-                Text("Unpaid  $unpaid", fontSize = 12.sp)
-                Text("${shops.size} registered shops", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
-            }
+            Spacer(Modifier.height(10.dp))
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = theme.accent, trackColor = theme.accent.copy(alpha = 0.12f))
+            Text("${(progress * 100).roundToInt()}% recovered  •  ${shops.size} shops", fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
-    Spacer(Modifier.height(22.dp))
-    Text("Quick actions", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(24.dp))
+    Text("Quick actions", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Triple("Collect", Icons.Default.AddCard, "Payments"), Triple("Shops", Icons.Default.Store, "Shops"), Triple("Reports", Icons.Default.Description, "Reports")).forEachIndexed { index, action ->
-            Surface(modifier = Modifier.weight(1f).clickable { onNavigate(action.third) }, shape = RoundedCornerShape(24.dp), color = if (index == 0) theme.accent else theme.panel) {
-                Column(Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(action.second, null, tint = if (index == 0) Color(0xFF08090C) else theme.accent)
-                    Text(action.first, fontSize = 12.sp, color = if (index == 0) Color(0xFF08090C) else MaterialTheme.colorScheme.onSurface)
+        listOf(Triple("Collect", Icons.Default.AddCard, "Payments"), Triple("Shops", Icons.Default.Store, "Shops"), Triple("Reports", Icons.Default.Description, "Reports")).forEach { action ->
+            Surface(modifier = Modifier.weight(1f).clickable { onNavigate(action.third) }, shape = RoundedCornerShape(14.dp), color = theme.panel) {
+                Column(Modifier.padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(action.second, null, tint = theme.accent)
+                    Text(action.first, fontSize = 12.sp)
                 }
             }
         }
     }
-    Spacer(Modifier.height(18.dp))
-    Text("Account management", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(20.dp))
     ShortagePanel(database, theme)
     Spacer(Modifier.height(20.dp))
 }
