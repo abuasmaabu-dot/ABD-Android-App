@@ -246,6 +246,9 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         """.trimIndent())
     }
 
+    fun hasCashSubmission(date: String): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM cash_submissions WHERE submitted_date = ? LIMIT 1", arrayOf(date)).use { it.moveToFirst() }
+
     fun saveCashSubmission(
         date: String,
         totalAmount: Double,
@@ -261,6 +264,8 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         val db = writableDatabase
         db.beginTransaction()
         try {
+            require(!db.rawQuery("SELECT 1 FROM cash_submissions WHERE submitted_date = ? LIMIT 1", arrayOf(date)).use { it.moveToFirst() }) { "Cash submission already exists for this date" }
+            require(kotlin.math.abs(dailySummary(date).netCollection - totalAmount) < 0.005) { "Daily net changed; review submission" }
             val id = db.insertOrThrow("cash_submissions", null, ContentValues().apply {
                 put("submitted_date", date)
                 put("total_amount", totalAmount)
