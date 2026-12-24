@@ -196,6 +196,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
     var query by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
     var showAdd by remember { mutableStateOf(false) }
+    var selectedShop by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
     val importContext = LocalContext.current
     val importScope = rememberCoroutineScope()
@@ -218,7 +219,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
     var dayFilter by remember { mutableStateOf("All") }
     var assignDay by remember { mutableStateOf<String?>(null) }
     var editArea by remember { mutableStateOf<ShopRecord?>(null) }
-    val shops = remember(query, refresh, dayFilter) { database.searchShops(query).filter { dayFilter == "All" || (dayFilter == "Monday pending" && it.totalDue - it.collection > 0.005) || (dayFilter == "Unassigned" && it.collectionDay.isBlank()) || it.collectionDay == dayFilter }.sortedWith(compareBy({ it.collectionDay }, { it.area }, { it.shopName })) }
+    val shops = remember(query, refresh, dayFilter) { database.searchShops(query).filter { dayFilter == "All" || (dayFilter == "Monday pending" && it.totalDue - it.collection > 0.005) || (dayFilter == "Unassigned" && it.collectionDay.isBlank()) || it.collectionDay == dayFilter }.sortedBy { it.shopName.lowercase(Locale.ROOT) } }
     Spacer(Modifier.height(22.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -313,9 +314,54 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
                             Box(Modifier.weight(1f)) { ShopAmount("COLLECTION", shop.collection, theme) }
                             Box(Modifier.weight(1f)) { ShopAmount("PENDING", (shop.totalDue - shop.collection).coerceAtLeast(0.0), theme) }
                         }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { selectedShop = shop.posId }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Open shop / Collect")
+                        }
                     }
                 }
             }
+        }
+    }
+    selectedShop?.let { pos ->
+        val shop = remember(pos, refresh) { database.getShop(pos) }
+        if (shop != null) {
+            var amount by remember(pos) { mutableStateOf("") }
+            var saved by remember(pos) { mutableStateOf(false) }
+            var error by remember(pos) { mutableStateOf("") }
+            val balance = shop.totalDue - shop.collection
+            AlertDialog(onDismissRequest = { selectedShop = null }, title = { Text(shop.shopName) }, text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("POS ${shop.posId} • ${shop.area.ifBlank { "Unassigned" }}")
+                    ShopAmount("TOTAL DUE", shop.totalDue, theme)
+                    ShopAmount("COLLECTION", shop.collection, theme)
+                    ShopAmount(if (balance < 0) "CREDIT BALANCE" else "PENDING", kotlin.math.abs(balance), theme)
+                    if (saved) Text("Collection saved", color = theme.accent)
+                    else if (kotlin.math.abs(balance) > 0.005) {
+                        OutlinedTextField(amount, { amount = it }, label = { Text(if (balance < 0) "Credit payout (AED)" else "Collection (AED)") }, singleLine = true)
+                        OutlinedButton(onClick = { amount = String.format(Locale.US, "%.2f", kotlin.math.abs(balance)) }) { Text("Full balance") }
+                        Button(onClick = {
+                            val value = amount.toDoubleOrNull()
+                            if (value == null || !value.isFinite() || value <= 0 || value > kotlin.math.abs(balance) + 0.000001) error = "Enter an amount within the remaining balance."
+                            else try {
+                                database.recordCollection(pos, if (balance < 0) -value else value)
+                                saved = true
+                                error = ""
+                                refresh++
+                            } catch (e: Exception) { error = e.message ?: "Unable to save collection" }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Confirm payment") }
+                    } else Text("Balance settled")
+                    if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+                }
+            }, confirmButton = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Button(onClick = { selectedShop = null }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("BACK", fontSize = 11.sp) }
+                    Button(onClick = {
+                        val next = shops.getOrNull(shops.indexOfFirst { it.posId == pos } + 1)
+                        selectedShop = next?.posId
+                    }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("NEXT", fontSize = 11.sp) }
+                }
+            })
         }
     }
     if (importRows.isNotEmpty()) {
@@ -352,6 +398,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
     if (showAdd) {
         AddShopDialog(theme, onDismiss = { showAdd = false }, onSave = { pos, name, bind, due ->
             try {
+                require(database.getShop(pos) == null) { "POS ID already exists" }
                 database.upsertImportedShop(ShopRecord(pos, name, bind, due))
                 refresh++
                 message = "Shop saved successfully."
