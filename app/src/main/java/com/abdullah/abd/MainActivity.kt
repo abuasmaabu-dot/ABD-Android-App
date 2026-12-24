@@ -117,6 +117,7 @@ private fun AbdApp() {
                 when (selectedTab) {
                     "Home" -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { HomeScreen(theme, compactDashboard) { selectedTab = it } }
                     "Shops" -> ShopsScreen(database, theme)
+                    "Work Done" -> WorkDoneScreen(database, theme)
                     "Payments" -> PaymentsScreen(database, theme)
                     "Cash Submit" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         Spacer(Modifier.height(22.dp))
@@ -192,6 +193,10 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
         }
     }
     Spacer(Modifier.height(20.dp))
+    OutlinedButton(onClick = { onNavigate("Work Done") }, modifier = Modifier.fillMaxWidth()) {
+        Text("Work Done")
+    }
+    Spacer(Modifier.height(10.dp))
     ShortagePanel(database, theme)
     Spacer(Modifier.height(20.dp))
 }
@@ -746,5 +751,88 @@ private fun ShortagePanel(database: AbdDatabase, theme: AppTheme) {
             catch (e: Exception) { message = e.message ?: "Settlement failed" }
             selected = null
         }) { Text("Confirm settlement") } }, dismissButton = { TextButton(onClick = { selected = null }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun WorkDoneScreen(database: AbdDatabase, theme: AppTheme) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("abd_work_requests", android.content.Context.MODE_PRIVATE) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var doneTab by remember { mutableStateOf(false) }
+    var add by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val records = remember(refresh) {
+        val array = org.json.JSONArray(prefs.getString("requests", "[]") ?: "[]")
+        (0 until array.length()).map { array.getJSONObject(it) }
+    }
+    fun persist(rows: List<org.json.JSONObject>) {
+        val array = org.json.JSONArray()
+        rows.forEach { array.put(it) }
+        check(prefs.edit().putString("requests", array.toString()).commit()) { "Unable to save request" }
+        refresh++
+    }
+    Spacer(Modifier.height(22.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Work Done", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Button(onClick = { add = true }) { Text("+ New") }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = !doneTab, onClick = { doneTab = false }, label = { Text("PENDING (${records.count { !it.optBoolean("done") }})") }, modifier = Modifier.weight(1f))
+        FilterChip(selected = doneTab, onClick = { doneTab = true }, label = { Text("DONE (${records.count { it.optBoolean("done") }})") }, modifier = Modifier.weight(1f))
+    }
+    if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+    val visible = records.filter { it.optBoolean("done") == doneTab }.reversed()
+    if (visible.isEmpty()) Text(if (doneTab) "No completed requests" else "No pending requests", modifier = Modifier.padding(vertical = 20.dp))
+    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+        items(visible, key = { it.getString("id") }) { item ->
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(item.optString("shop"), fontWeight = FontWeight.Bold)
+                    Text("POS " + item.optString("pos"), fontSize = 12.sp, color = theme.accent)
+                    Text(item.optString("request"))
+                    Text("Created: " + item.optString("created"), fontSize = 11.sp)
+                    if (doneTab) Text("Completed: " + item.optString("completed"), fontSize = 11.sp)
+                    else Button(onClick = {
+                        try {
+                            val updated = records.map { row ->
+                                if (row.getString("id") == item.getString("id")) org.json.JSONObject(row.toString()).put("done", true).put("completed", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).toString()) else row
+                            }
+                            persist(updated)
+                            error = ""
+                        } catch (e: Exception) { error = e.message ?: "Unable to complete request" }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("WORK DONE") }
+                }
+            }
+        }
+    }
+    if (add) {
+        var query by remember { mutableStateOf("") }
+        var selected by remember { mutableStateOf<ShopRecord?>(null) }
+        var request by remember { mutableStateOf("") }
+        var dialogError by remember { mutableStateOf("") }
+        val candidates = remember(query) { database.searchShops(query) }
+        AlertDialog(onDismissRequest = { add = false }, title = { Text("New shop request") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(query, { query = it; selected = null }, label = { Text("Search shop / POS") }, singleLine = true)
+                if (selected == null) LazyColumn(Modifier.heightIn(max = 180.dp)) {
+                    items(candidates, key = { it.posId }) { shop ->
+                        Text("${shop.shopName} • ${shop.posId}", modifier = Modifier.fillMaxWidth().clickable { selected = shop }.padding(10.dp), fontSize = 13.sp)
+                    }
+                } else Text(selected!!.shopName, fontWeight = FontWeight.Bold)
+                OutlinedTextField(request, { request = it }, label = { Text("Request details") }, minLines = 2)
+                if (dialogError.isNotBlank()) Text(dialogError, color = MaterialTheme.colorScheme.error)
+            }
+        }, confirmButton = {
+            TextButton(enabled = selected != null && request.isNotBlank(), onClick = {
+                try {
+                    val shop = selected ?: error("Select a shop")
+                    val row = org.json.JSONObject().put("id", java.util.UUID.randomUUID().toString()).put("pos", shop.posId).put("shop", shop.shopName).put("request", request.trim()).put("done", false).put("created", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).toString())
+                    persist(records + row)
+                    doneTab = false
+                    add = false
+                } catch (e: Exception) { dialogError = e.message ?: "Unable to save request" }
+            }) { Text("Save request") }
+        }, dismissButton = { TextButton(onClick = { add = false }) { Text("Cancel") } })
     }
 }
