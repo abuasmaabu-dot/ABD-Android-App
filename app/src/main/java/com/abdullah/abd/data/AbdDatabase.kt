@@ -436,6 +436,35 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         }
     }
 
+    fun recordBonusPayment(posId: String, sales: Double, percentage: Double, special: Boolean) {
+        requireOpenWeek()
+        require(sales.isFinite() && sales > 0 && percentage.isFinite() && percentage > 0 && percentage <= 100) { "Invalid sales or percentage" }
+        val groups = listOf(
+            Triple("Biba", listOf("1231", "2132"), 5.0),
+            Triple("Zaman", listOf("3925", "2342"), 5.0),
+            Triple("Abdul Samad Star", listOf("1279"), 3.0),
+            Triple("Sabkha", listOf("1179", "3751", "1809"), 5.0),
+            Triple("Gharib", listOf("1383", "1912"), 3.0)
+        )
+        val group = groups.firstOrNull { posId in it.second }
+        if (!special) require(group != null && percentage == group.third) { "Invalid regular commission group or rate" }
+        val week = activeWeek() ?: error("Import an active week first")
+        val key = if (special) "SPECIAL:$week:$posId" else "REGULAR:$week:${group!!.first}"
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            require(getShop(posId) != null) { "Shop not found" }
+            val exists = db.rawQuery("SELECT 1 FROM commissions WHERE note = ? LIMIT 1", arrayOf(key)).use { it.moveToFirst() }
+            require(!exists) { "Bonus already paid for this week" }
+            val amount = kotlin.math.round(sales * percentage) / 100.0
+            require(amount.isFinite() && amount > 0) { "Invalid bonus amount" }
+            db.insertOrThrow("commissions", null, ContentValues().apply {
+                put("pos_id", posId); put("amount", amount); put("recorded_at", now()); put("note", key)
+            })
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     fun dailySummary(date: String = today()): DailySummary {
         val collections = sumForDate("payments", "paid_at", date)
         val expenses = sumForDate("expenses", "spent_at", date)
