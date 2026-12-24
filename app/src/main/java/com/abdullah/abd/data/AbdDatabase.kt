@@ -518,6 +518,21 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         } finally { db.endTransaction() }
     }
 
+    fun reportLedger(kind: String, start: String, end: String): List<List<String>> {
+        val query = when (kind) {
+            "collection" -> "SELECT substr(paid_at,1,10),pos_id,amount FROM payments WHERE substr(paid_at,1,10) BETWEEN ? AND ? ORDER BY paid_at"
+            "expense" -> "SELECT substr(spent_at,1,10),category,COALESCE(pos_id,''),amount FROM expenses WHERE substr(spent_at,1,10) BETWEEN ? AND ? ORDER BY spent_at"
+            "wifi" -> "SELECT substr(spent_at,1,10),COALESCE(pos_id,''),amount,note FROM expenses WHERE substr(spent_at,1,10) BETWEEN ? AND ? AND category='Wi-Fi' ORDER BY spent_at"
+            "regular" -> "SELECT substr(recorded_at,1,10),pos_id,amount,note FROM commissions WHERE substr(recorded_at,1,10) BETWEEN ? AND ? AND note LIKE 'REGULAR:%' ORDER BY recorded_at"
+            "special" -> "SELECT substr(recorded_at,1,10),pos_id,amount,note FROM commissions WHERE substr(recorded_at,1,10) BETWEEN ? AND ? AND note LIKE 'SPECIAL:%' ORDER BY recorded_at"
+            "cash" -> "SELECT submitted_date,total_amount,submitted_amount,shortage FROM cash_submissions WHERE submitted_date BETWEEN ? AND ? ORDER BY submitted_date"
+            else -> error("Unknown report")
+        }
+        return readableDatabase.rawQuery(query, arrayOf(start,end)).use { cursor ->
+            buildList { while (cursor.moveToNext()) add((0 until cursor.columnCount).map { cursor.getString(it).orEmpty() }) }
+        }
+    }
+
     fun dailySummary(date: String = today()): DailySummary {
         val collections = sumForDate("payments", "paid_at", date)
         val expenses = sumForDate("expenses", "spent_at", date)
