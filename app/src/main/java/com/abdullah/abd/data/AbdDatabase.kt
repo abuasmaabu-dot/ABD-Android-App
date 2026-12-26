@@ -621,6 +621,44 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         require(count == 1) { "Shop not found" }
     }
 
+    // Export a consistent, read-only logical snapshot of application tables.
+    internal fun exportDataSnapshot(): org.json.JSONObject {
+        val db = readableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            val tables = org.json.JSONArray()
+            val definitions = mutableListOf<Pair<String,String>>()
+            db.rawQuery("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='android_metadata' ORDER BY name",null).use {
+                while (it.moveToNext()) definitions.add(it.getString(0) to it.getString(1))
+            }
+            definitions.forEach { (name, schema) ->
+                require(name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) { "Unexpected table name" }
+                val columns = org.json.JSONArray()
+                val rows = org.json.JSONArray()
+                db.rawQuery("SELECT * FROM \"$name\"",null).use { cursor ->
+                    cursor.columnNames.forEach { columns.put(it) }
+                    while(cursor.moveToNext()) {
+                        val row = org.json.JSONArray()
+                        for (index in 0 until cursor.columnCount) {
+                            when(cursor.getType(index)) {
+                                android.database.Cursor.FIELD_TYPE_NULL -> row.put(org.json.JSONObject.NULL)
+                                android.database.Cursor.FIELD_TYPE_INTEGER -> row.put(cursor.getLong(index))
+                                android.database.Cursor.FIELD_TYPE_FLOAT -> row.put(cursor.getDouble(index))
+                                android.database.Cursor.FIELD_TYPE_BLOB -> row.put(org.json.JSONObject().put("base64",android.util.Base64.encodeToString(cursor.getBlob(index),android.util.Base64.NO_WRAP)))
+                                else -> row.put(cursor.getString(index))
+                            }
+                        }
+                        rows.put(row)
+                    }
+                }
+                tables.put(org.json.JSONObject().put("name",name).put("schema",schema).put("columns",columns).put("rows",rows))
+            }
+            val snapshot = org.json.JSONObject().put("schema_version",db.version).put("tables",tables)
+            db.setTransactionSuccessful()
+            return snapshot
+        } finally { db.endTransaction() }
+    }
+
     fun allShops(): List<ShopRecord> = searchShops()
 
     private fun sumExpenseCategory(category: String, date: String): Double {
