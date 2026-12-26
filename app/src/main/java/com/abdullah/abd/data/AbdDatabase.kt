@@ -166,6 +166,12 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         require(!isActiveWeekClosed()) { "Reopen the accounting week before making changes" }
     }
 
+    private fun requireUnsubmittedToday() {
+        require(!hasCashSubmission(today())) { "Today's cash submission is already saved. Further cash entries require reconciliation." }
+    }
+
+
+
     fun closeActiveWeek(reviewConfirmed: Boolean) {
         require(reviewConfirmed) { "Confirm the weekly review first" }
         val week = activeWeek() ?: error("Import a weekly file first")
@@ -460,6 +466,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     fun recordCollection(posId: String, amount: Double, commission: Double = 0.0, note: String = "") {
+        requireUnsubmittedToday()
         requireOpenWeek()
         require(amount.isFinite() && amount != 0.0) { "Enter a nonzero collection or credit payout" }
         require(commission.isFinite() && commission >= 0.0 && commission <= amount.coerceAtLeast(0.0)) { "Commission must be between zero and collection" }
@@ -531,6 +538,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     fun recordExpense(posId: String?, amount: Double, note: String = "", category: String = "Other") {
+        requireUnsubmittedToday()
         requireOpenWeek()
         require(amount.isFinite() && amount > 0.0) { "Expense must be greater than zero" }
         if (!posId.isNullOrBlank()) require(getShop(posId) != null) { "Shop not found" }
@@ -591,6 +599,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     fun recordBonusPayment(posId: String, sales: Double, percentage: Double, special: Boolean) {
+        requireUnsubmittedToday()
         requireOpenWeek()
         require(sales.isFinite() && sales > 0 && percentage.isFinite() && percentage > 0 && percentage <= 100) { "Invalid sales or percentage" }
         val groups = listOf(
@@ -694,6 +703,70 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         } finally { db.endTransaction() }
     }
 
+    // Restore only onto a fresh database. Never execute SQL supplied by a backup.
+    internal fun restoreDataSnapshot(snapshot: org.json.JSONObject): Int {
+        val db = writableDatabase
+        require(snapshot.getInt("format") == 1 && snapshot.getInt("schema_version") == db.version) { "Backup version is incompatible" }
+        val core = listOf("shops","accounting_weeks","active_week","weekly_shop_archive","payments","expenses","commissions","cash_submissions","cash_submission_denominations","shortage_settlements","expense_categories")
+        val optional = linkedMapOf(
+            "collection_imports" to "CREATE TABLE IF NOT EXISTS collection_imports (fingerprint TEXT PRIMARY KEY, imported_at TEXT NOT NULL)",
+            "verified_invoices" to """CREATE TABLE IF NOT EXISTS verified_invoices (invoice_no TEXT PRIMARY KEY NOT NULL, week_start TEXT NOT NULL, pos_id TEXT NOT NULL, shop_name TEXT NOT NULL, customer TEXT NOT NULL, period_start TEXT NOT NULL, period_end TEXT NOT NULL, sales TEXT NOT NULL, statement_commission TEXT NOT NULL, redeemed TEXT NOT NULL, due TEXT NOT NULL, saved_at TEXT NOT NULL, UNIQUE(week_start,pos_id))""",
+            "payment_corrections" to "CREATE TABLE IF NOT EXISTS payment_corrections(original_id INTEGER PRIMARY KEY,reversal_id INTEGER UNIQUE NOT NULL,reason TEXT NOT NULL,corrected_at TEXT NOT NULL)"
+        )
+        val tables = snapshot.getJSONArray("tables")
+        val incoming = linkedMapOf<String,org.json.JSONObject>()
+        for (i in 0 until tables.length()) {
+            val table = tables.getJSONObject(i)
+            val name = table.getString("name")
+            require(name in core || name in optional) { "Unknown backup table: $name" }
+            require(incoming.put(name,table) == null) { "Duplicate table: $name" }
+        }
+        require(core.all { it in incoming }) { "Incomplete backup" }
+        db.beginTransaction()
+        try {
+            optional.values.forEach { db.execSQL(it) }
+            (core+optional.keys).filter { it != "expense_categories" }.forEach { name ->
+                require(db.rawQuery("SELECT COUNT(*) FROM \"$name\"",null).use { it.moveToFirst() && it.getLong(0)==0L }) { "Restore requires an empty database. Existing records were not changed." }
+            }
+            val defaults = setOf("Wi-Fi","Petrol","Parking","Promoters Salary","Promoters Commission")
+            val categories = db.rawQuery("SELECT name,active FROM expense_categories",null).use { cursor ->
+                buildList { while(cursor.moveToNext()) add(cursor.getString(0) to cursor.getInt(1)) }
+            }
+            require(categories.all { it.first in defaults && it.second == 1 }) { "Custom expense categories exist. Restore blocked." }
+            db.delete("expense_categories",null,null)
+            var count = 0
+            (core+optional.keys).forEach { name ->
+                val table = incoming[name] ?: return@forEach
+                val cols = db.rawQuery("SELECT * FROM \"$name\" LIMIT 0",null).use { it.columnNames.toList() }
+                val supplied = table.getJSONArray("columns")
+                require(cols == (0 until supplied.length()).map { supplied.getString(it) }) { "Column mismatch: $name" }
+                val rows = table.getJSONArray("rows")
+                require(rows.length() <= 250000) { "Backup table too large" }
+                for (i in 0 until rows.length()) {
+                    val row = rows.getJSONArray(i)
+                    require(row.length()==cols.size) { "Invalid row in $name" }
+                    val values = ContentValues()
+                    cols.forEachIndexed { index,col ->
+                        when(val v=row.get(index)) {
+                            org.json.JSONObject.NULL -> values.putNull(col)
+                            is Int -> values.put(col,v)
+                            is Long -> values.put(col,v)
+                            is Double -> { require(v.isFinite()); values.put(col,v) }
+                            is String -> values.put(col,v)
+                            else -> error("Unsupported value in $name")
+                        }
+                    }
+                    db.insertOrThrow(name,null,values)
+                    count++
+                }
+            }
+            require(db.rawQuery("PRAGMA foreign_key_check",null).use { !it.moveToFirst() }) { "Backup has broken record links" }
+            require(db.rawQuery("PRAGMA quick_check",null).use { it.moveToFirst() && it.getString(0)=="ok" }) { "Database verification failed" }
+            db.setTransactionSuccessful()
+            return count
+        } finally { db.endTransaction() }
+    }
+
     fun allShops(): List<ShopRecord> = searchShops()
 
     private fun sumExpenseCategory(category: String, date: String): Double {
@@ -710,6 +783,6 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         }
     }
 
-    private fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-    private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    private fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("Asia/Dubai") }.format(Date())
+    private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("Asia/Dubai") }.format(Date())
 }
