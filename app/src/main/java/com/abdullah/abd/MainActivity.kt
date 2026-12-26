@@ -296,11 +296,31 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
     var dayFilter by remember { mutableStateOf("All") }
     var assignDay by remember { mutableStateOf<String?>(null) }
     var editArea by remember { mutableStateOf<ShopRecord?>(null) }
-    val shops = remember(query, refresh, dayFilter) { database.searchShops(query).filter { dayFilter == "All" || (dayFilter == "Monday pending" && it.totalDue - it.collection > 0.005) || (dayFilter == "Unassigned" && it.collectionDay.isBlank()) || it.collectionDay == dayFilter }.sortedBy { it.shopName.lowercase(Locale.ROOT) } }
-    Spacer(Modifier.height(22.dp))
+    val routePrefs = importContext.getSharedPreferences("abd_skipped_shops", android.content.Context.MODE_PRIVATE)
+    val weekKey = database.activeWeek() ?: "unassigned"
+    var skipped by remember(weekKey) { mutableStateOf(routePrefs.getStringSet(weekKey, emptySet())?.toSet() ?: emptySet()) }
+    val allShops = remember(refresh) { database.allShops() }
+    val activeSkipped = skipped.filter { pos -> allShops.any { it.posId == pos && kotlin.math.abs(it.totalDue - it.collection) > 0.005 } }.toSet()
+    fun updateSkipped(pos: String, skip: Boolean) {
+        skipped = if (skip) skipped + pos else skipped - pos
+        routePrefs.edit().putStringSet(weekKey, skipped).apply()
+    }
+    val shops = remember(query, refresh, dayFilter, skipped) {
+        database.searchShops(query).filter {
+            dayFilter == "All" || (dayFilter == "Monday pending" && it.totalDue - it.collection > 0.005) ||
+            (dayFilter == "Unassigned" && it.collectionDay.isBlank()) || (dayFilter == "Skipped" && it.posId in activeSkipped) ||
+            it.collectionDay == dayFilter
+        }.sortedBy { it.shopName.lowercase(Locale.ROOT) }
+    }
+    fun nextShop(pos: String): String? {
+        val index = shops.indexOfFirst { it.posId == pos }
+        if (index < 0) return null
+        return shops.drop(index + 1).firstOrNull { kotlin.math.abs(it.totalDue - it.collection) > 0.005 && (dayFilter == "Skipped" || it.posId !in skipped) }?.posId
+    }
+    Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Shops", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Shops", fontSize = 23.sp, fontWeight = FontWeight.Bold)
             Text("${shops.size} shops in this view", color = Color.Gray, fontSize = 12.sp)
         }
         Button(onClick = { showAdd = true }, colors = ButtonDefaults.buttonColors(containerColor = theme.accent)) {
@@ -310,7 +330,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
         }
     }
     OutlinedButton(enabled = !importing, onClick = { picker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) }, modifier = Modifier.fillMaxWidth()) { Text(if (importing) "Reading Excel..." else "Import weekly Excel") }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(8.dp))
     OutlinedTextField(
         value = query, onValueChange = { query = it },
         modifier = Modifier.fillMaxWidth(),
@@ -319,8 +339,8 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
         singleLine = true
     )
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("All", "Friday", "Saturday", "Sunday", "Monday pending", "Unassigned").forEach { day ->
-            FilterChip(selected = dayFilter == day, onClick = { dayFilter = day }, label = { Text(day) })
+        listOf("All", "Friday", "Saturday", "Sunday", "Monday pending", "Skipped", "Unassigned").forEach { day ->
+            FilterChip(selected = dayFilter == day, onClick = { dayFilter = day }, label = { Text(if (day == "Skipped") "Skipped (${activeSkipped.size})" else day, fontSize = 12.sp) })
         }
     }
     if (dayFilter in listOf("Friday", "Saturday", "Sunday")) {
@@ -374,26 +394,25 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
             }
         }
     } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
             items(shops, key = { it.posId }) { shop ->
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(shop.shopName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Card(Modifier.fillMaxWidth().clickable { selectedShop = shop.posId }, colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.padding(11.dp)) {
+                        Text(shop.shopName, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontStyle = FontStyle.Normal)
                         Text("POS ID: ${shop.posId}" + if (shop.bindWith.isNotBlank()) "  •  ${shop.bindWith}" else "", color = Color.Gray, fontSize = 11.sp)
-                        Text("${shop.collectionDay.ifBlank { "Unassigned" }} • ${shop.area.ifBlank { "No area" }}", fontSize = 12.sp)
-                        if (shop.collectionDay.isBlank() || shop.area.isBlank()) {
-                            TextButton(onClick = { editArea = shop }) { Text("Assign area / day") }
-                        }
-                        Spacer(Modifier.height(9.dp))
+                        Text("${shop.collectionDay.ifBlank { "Unassigned" }} • ${shop.area.ifBlank { "No area" }}" + if (shop.posId in activeSkipped) " • SKIPPED" else "", fontSize = 11.sp)
+                        
+                        Spacer(Modifier.height(5.dp))
                         ShopAmount("TOTAL DUE", shop.totalDue, theme)
                         HorizontalDivider(Modifier.padding(vertical = 7.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.weight(1f)) { ShopAmount("COLLECTION", shop.collection, theme) }
-                            Box(Modifier.weight(1f)) { ShopAmount("PENDING", (shop.totalDue - shop.collection).coerceAtLeast(0.0), theme) }
+                            Box(Modifier.weight(1f)) { ShopAmount(if (shop.totalDue - shop.collection < -0.005) "CREDIT" else "PENDING", kotlin.math.abs(shop.totalDue - shop.collection), theme) }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { selectedShop = shop.posId }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open shop / Collect")
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { editArea = shop }) { Text("Area / day", fontSize = 11.sp) }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { selectedShop = shop.posId }) { Text("Collect", fontSize = 12.sp); Icon(Icons.Default.ChevronRight, null, Modifier.size(16.dp)) }
                         }
                     }
                 }
@@ -423,6 +442,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
                             else try {
                                 database.recordCollection(pos, if (balance < 0) -value else value)
                                 saved = true
+                                if (kotlin.math.abs(balance) - value < 0.005) updateSkipped(pos, false)
                                 error = ""
                                 refresh++
                             } catch (e: Exception) { error = e.message ?: "Unable to save collection" }
@@ -434,8 +454,13 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(onClick = { selectedShop = null }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("BACK", fontSize = 11.sp) }
                     Button(onClick = {
-                        val next = shops.getOrNull(shops.indexOfFirst { it.posId == pos } + 1)
-                        selectedShop = next?.posId
+                        val next = nextShop(pos)
+                        if (kotlin.math.abs(balance) > 0.005) updateSkipped(pos, true)
+                        selectedShop = next
+                    }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE5AD55), contentColor = Color(0xFF20150B)), contentPadding = PaddingValues(4.dp)) { Text("SKIP", fontSize = 11.sp) }
+                    Button(onClick = {
+                        updateSkipped(pos, false)
+                        selectedShop = nextShop(pos)
                     }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("NEXT", fontSize = 11.sp) }
                 }
             })
