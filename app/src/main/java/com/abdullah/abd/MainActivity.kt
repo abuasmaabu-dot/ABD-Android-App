@@ -895,6 +895,10 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
     var message by remember { mutableStateOf("") }
     var fingerprint by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf<List<Triple<String, Double, Double>>>(emptyList()) }
+    var invoices by remember { mutableStateOf<List<Pair<InvoicePreview, String>>>(emptyList()) }
+    var rejected by remember { mutableStateOf<List<String>>(emptyList()) }
+    var progress by remember { mutableStateOf("") }
+
     val collectionPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             busy = true
@@ -933,20 +937,53 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
     }
     val pdfPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
-            busy = true
-            scope.launch {
-                try {
-                    val valid = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        uris.count { uri -> runCatching {
-                            context.contentResolver.openInputStream(uri)?.use { input ->
-                                val header = ByteArray(5)
-                                java.io.DataInputStream(input).readFully(header)
-                                String(header, Charsets.US_ASCII) == "%PDF-"
-                            } ?: false
-                        }.getOrDefault(false) }
+            invoices = emptyList()
+            rejected = emptyList()
+            message = ""
+            if (uris.size > 150) {
+                message = "Select up to 150 invoices per batch."
+            } else {
+                busy = true
+                scope.launch {
+                    try {
+                        val shops = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { database.allShops() }
+                        val seen = mutableSetOf<String>()
+                        val seenPos = mutableSetOf<String>()
+                        val accepted = mutableListOf<Pair<InvoicePreview, String>>()
+                        val errors = mutableListOf<String>()
+                        for ((index, uri) in uris.withIndex()) {
+                            progress = "Reading invoice ${index + 1} of ${uris.size}"
+                            try {
+                                val invoice = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { InvoiceOcr.read(context, uri) }
+                                require(invoice.invoice !in seen && "${invoice.date}:${invoice.pos}" !in seenPos) { "Duplicate invoice or POS in batch: ${invoice.pos}" }
+                                seen.add(invoice.invoice)
+                                seenPos.add("${invoice.date}:${invoice.pos}")
+                                val shop = shops.singleOrNull { it.posId == invoice.pos }
+                                val status = when {
+                                    shop == null -> "Unknown POS - review"
+                                    !shop.shopName.trim().equals(invoice.shop.trim(), true) -> "Shop name differs - review"
+                                    kotlin.math.abs(shop.totalDue - invoice.due.toDouble()) > 0.005 -> "Due differs from current shop: " + money(shop.totalDue)
+                                    else -> "POS and current due match"
+                                }
+                                accepted.add(invoice to status)
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                errors.add("File ${index + 1}: " + (e.message ?: "Cannot read invoice"))
+                            }
+                        }
+                        invoices = accepted.toList()
+                        rejected = errors.toList()
+                        message = "${accepted.size} of ${uris.size} statements reconciled. Preview only; no records changed."
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        message = e.message ?: "Invoice batch failed"
+                    } finally {
+                        busy = false
+                        progress = ""
                     }
-                    message = "$valid of ${uris.size} PDF files readable. Invoice extraction is not yet enabled; no balances changed."
-                } finally { busy = false }
+                }
             }
         }
     }
@@ -960,13 +997,46 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
                 Text("Opens the weekly import in Shops.", fontSize = 11.sp)
                 OutlinedButton(onClick = { collectionPicker.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Collection Excel") }
                 OutlinedButton(onClick = { pdfPicker.launch(arrayOf("application/pdf")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Single / bulk PDF invoices") }
-                Text("PDF readability check only", fontSize = 11.sp)
+                Text("Offline OCR • reconcile and compare before any update", fontSize = 11.sp)
                 OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("Special target bonus Excel") }
                 Text("Awaiting company spreadsheet format", fontSize = 11.sp)
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message, color = theme.accent)
+        if (progress.isNotBlank()) Text(progress, fontSize = 12.sp)
+        if (invoices.isNotEmpty()) {
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("INVOICE REVIEW", fontWeight = FontWeight.Bold)
+                    Text("Statements: ${invoices.size}")
+                    Text("Total sales: " + money(invoices.sumOf { it.first.sales.toDouble() }))
+                    Text("Statement commission: " + money(invoices.sumOf { it.first.commission.toDouble() }))
+                    Text("Total due (signed): " + money(invoices.sumOf { it.first.due.toDouble() }))
+                    Text("Read-only preview. Invoice commission is already deducted from statement due.", fontSize = 12.sp)
+                    if (invoices.map { it.first.date }.distinct().size > 1) Text("Mixed invoice weeks - review separately.", color = MaterialTheme.colorScheme.error)
+                }
+            }
+            invoices.forEach { (invoice, status) ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("POS ${invoice.pos}  •  #${invoice.invoice}", fontWeight = FontWeight.Bold)
+                        Text(invoice.shop)
+                        Text(invoice.customer, fontSize = 12.sp)
+                        Text("${invoice.from} to ${invoice.to}  |  ${invoice.date}", fontSize = 11.sp)
+                        Text("Sales: " + money(invoice.sales.toDouble()) + "  |  Commission: " + money(invoice.commission.toDouble()), fontSize = 12.sp)
+                        Text("Redeemed: " + money(invoice.redeem.toDouble()), fontSize = 12.sp)
+                        Text((if (invoice.due.signum() < 0) "Credit: " else "Due: ") + money(invoice.due.toDouble()), fontWeight = FontWeight.Bold)
+                        Text(status, color = if (status.startsWith("POS and")) theme.accent else MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        rejected.forEach { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+        if (invoices.isNotEmpty() || rejected.isNotEmpty()) {
+            OutlinedButton(onClick = { invoices = emptyList(); rejected = emptyList(); message = "" }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Clear preview") }
+        }
+
     }
     if (preview.isNotEmpty()) AlertDialog(onDismissRequest = { preview = emptyList() }, title = { Text("Review collection import") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
