@@ -112,8 +112,10 @@ private fun AbdApp() {
     val theme = themes[selectedTheme]
     val appFont = appFontFamily(selectedFont)
     CompositionLocalProvider(LocalDensity provides Density(deviceDensity.density, deviceDensity.fontScale * fontPercent / 100f)) {
-    MaterialTheme(typography = appTypography(appFont, typeStyle), colorScheme = darkColorScheme(
-        background = theme.background, surface = theme.panel, primary = theme.accent,
+    val light = selectedTheme in listOf(2,11,12,18,24)
+    val baseColors = if (light) lightColorScheme() else darkColorScheme()
+    MaterialTheme(typography = appTypography(appFont, typeStyle), colorScheme = baseColors.copy(
+        background = theme.background, surface = theme.panel, primary = theme.accent, surfaceVariant = if (light) Color(0xFFE4E8ED) else theme.panel, onSurfaceVariant = if (light) Color(0xFF4B5563) else Color(0xFFD3D7DF),
         onPrimary = if (selectedTheme in listOf(2,11,12,18,24)) Color.White else Color(0xFF08090C), secondaryContainer = theme.accent.copy(alpha = 0.18f), onSecondaryContainer = theme.accent,
         onBackground = if (selectedTheme in listOf(2,11,12,18,24)) Color(0xFF17202A) else Color.White,
         onSurface = if (selectedTheme in listOf(2,11,12,18,24)) Color(0xFF17202A) else Color.White
@@ -144,15 +146,15 @@ private fun AbdApp() {
                     "Import Center" -> ImportCenterScreen(database, theme) { selectedTab = "Shops" }
                     "Payments" -> PaymentsScreen(database, theme)
                     "Cash Submit" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        Spacer(Modifier.height(22.dp))
-                        Text("Cash Submit", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(12.dp))
+                        Text("Cash Submit", fontSize = 23.sp, fontWeight = FontWeight.Bold)
                         CashSubmissionSection(database, theme) { }
                     }
                     "Reports" -> {
                         WeeklyClosingPanel(database, theme) { }
                         ReportsScreen(database, theme)
                     }
-                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("premium_theme_v1", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, compactDashboard, { compactDashboard = it; preferences.edit().putBoolean("compact_dashboard", it).apply() }, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
+                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(database, { selectedTab = it }, selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("premium_theme_v1", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, compactDashboard, { compactDashboard = it; preferences.edit().putBoolean("compact_dashboard", it).apply() }, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
                 }
             }
         }
@@ -653,7 +655,7 @@ private fun appTypography(family: FontFamily, style: Int): Typography {
 }
 
 @Composable
-private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, compactDashboard: Boolean, onCompactDashboard: (Boolean) -> Unit, fontPercent: Int, graphic: Int, intensity: Int, onGraphic: (Int) -> Unit, onIntensity: (Int) -> Unit, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
+private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, compactDashboard: Boolean, onCompactDashboard: (Boolean) -> Unit, fontPercent: Int, graphic: Int, intensity: Int, onGraphic: (Int) -> Unit, onIntensity: (Int) -> Unit, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE)
     var quote by remember { mutableStateOf(prefs.getBoolean("daily_quote", true)) }
     var openingEnabled by remember { mutableStateOf(prefs.getBoolean("opening_enabled", true)) }
@@ -661,15 +663,61 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     var openingShuffle by remember { mutableStateOf(prefs.getBoolean("opening_shuffle", false)) }
     var previewOpening by remember { mutableStateOf(false) }
 
-    Spacer(Modifier.height(26.dp))
-    Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
-    Text("Choose your interface style and typography", color = Color.Gray)
-    AppIconStudio(theme)
+    var section by remember { mutableStateOf<String?>(null) }
+    var reportTemplate by remember { mutableStateOf(prefs.getString("report_template","Classic Blue") ?: "Classic Blue") }
+    Spacer(Modifier.height(12.dp))
+    Text("Settings", fontSize = 25.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
+    Text("Personalisation and business tools", fontSize = 12.sp, color = theme.accent)
+    Spacer(Modifier.height(10.dp))
+    if (section == null) {
+        Surface(Modifier.fillMaxWidth(), color = theme.panel, shape = RoundedCornerShape(14.dp)) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painterResource(AbdIconStudio.logoResource(LocalContext.current)), null, Modifier.size(54.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ABD COLLECTS", fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
+                    Text(themes[selected].name, fontSize = 12.sp, color = theme.accent)
+                    Text(database.activeWeek()?.let { "Active week: $it" } ?: "No active week", fontSize = 11.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("PERSONALISATION", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = theme.accent, letterSpacing = 1.sp)
+        val sections = listOf(
+            Triple("Colour themes", themes[selected].name, Icons.Default.Palette),
+            Triple("App Icon Studio", "12 launcher designs", Icons.Default.Apps),
+            Triple("Opening animation", if (openingEnabled) "Enabled • 10 styles" else "Off", Icons.Default.PlayCircle),
+            Triple("Typography", "$fontPercent% • 21 font choices", Icons.Default.TextFields),
+            Triple("Dashboard", if (compactDashboard) "Compact Manager" else "Premium Balanced", Icons.Default.Dashboard),
+            Triple("Report templates", reportTemplate, Icons.Default.Description),
+            Triple("General appearance", "Quote and reset", Icons.Default.Tune)
+        )
+        sections.forEach { item ->
+            SettingsMenuRow(item.first,item.second,item.third,theme) { section = item.first }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("BUSINESS & DATA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = theme.accent, letterSpacing = 1.sp)
+        SettingsMenuRow("Shop areas and days","Manage collection assignments",Icons.Default.Store,theme) { navigate("Shops") }
+        SettingsMenuRow("Import Center","Excel and verified PDF invoices",Icons.Default.Description,theme) { navigate("Import Center") }
+        SettingsMenuRow("Payments & expenses","Bonus, Wi-Fi and expense categories",Icons.Default.Payments,theme) { navigate("Payments") }
+        SettingsMenuRow("Weekly closing and reports","Review and export",Icons.Default.Assessment,theme) { navigate("Reports") }
+        SettingsMenuRow("Data export","Save an encrypted data snapshot",Icons.Default.Security,theme) { section = "Data export" }
+        Spacer(Modifier.height(14.dp))
+        Text("Local-first Android app • ABD COLLECTS", fontSize = 11.sp, color = theme.accent)
+        Spacer(Modifier.height(14.dp))
+    } else {
+        TextButton(onClick = { section = null }) { Text("‹  All settings") }
+        Text(section.orEmpty(), fontSize = 19.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
+        when (section) {
+            "App Icon Studio" -> { AppIconStudio(theme) }
+            "General appearance" -> {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Daily motivational quote", modifier = Modifier.weight(1f))
         Switch(checked = quote, onCheckedChange = { quote = it; prefs.edit().putBoolean("daily_quote", it).apply() })
     }
     OutlinedButton(onClick = { onSelect(10); onFontSelect(20); onFontPercent(100); onTypeStyle(1); onGraphic(0); onIntensity(30); onCompactDashboard(true); quote = true; prefs.edit().putBoolean("daily_quote", true).apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restore default appearance") }
+
+            }
+            "Opening animation" -> {
     Spacer(Modifier.height(20.dp))
     Text("OPENING SCREEN", fontWeight = FontWeight.Bold)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -698,6 +746,9 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
             AbdOpeningArtwork(previewStyle, openingColors[previewStyle], Modifier.fillMaxWidth().height(340.dp))
         }, confirmButton = { TextButton(onClick = { previewOpening = false }) { Text("Done") } })
     }
+
+            }
+            "Typography" -> {
     Spacer(Modifier.height(16.dp))
     Text("FONT SIZE: $fontPercent%", fontWeight = FontWeight.Bold)
     Slider(value = fontPercent.toFloat(), onValueChange = { onFontPercent(it.roundToInt()) }, valueRange = 85f..120f, steps = 34)
@@ -720,6 +771,9 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
             }
         }
     }
+
+            }
+            "Dashboard" -> {
     Spacer(Modifier.height(22.dp))
     Text("DASHBOARD LAYOUT", fontWeight = FontWeight.Bold)
     listOf("Premium Balanced", "Compact Manager").forEachIndexed { index, name ->
@@ -739,6 +793,9 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
             Text(name)
         }
     }
+
+            }
+            "Colour themes" -> {
     Spacer(Modifier.height(20.dp))
     Text("COLOUR THEMES", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Text("Choose your app interface theme", color = Color.Gray, fontSize = 12.sp)
@@ -758,6 +815,41 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
                     if (selected == index) Icon(Icons.Default.CheckCircle, null, tint = item.accent)
                 }
             }
+        }
+    }
+            }
+            "Report templates" -> {
+                val options = listOf("Classic Blue" to Color(0xFFDCE5EF),"Soft Grey" to Color(0xFFE3E3E3),"Warm Excel" to Color(0xFFF5C8AE))
+                options.forEach { (name, tint) ->
+                    Card(onClick = { reportTemplate = name; prefs.edit().putString("report_template",name).apply() }, modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.size(64.dp,48.dp).background(Color.White).padding(5.dp),verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Box(Modifier.fillMaxWidth().height(9.dp).background(tint))
+                                repeat(3) { Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFFDDDDDD))) }
+                            }
+                            Text(name, Modifier.weight(1f),fontWeight = FontWeight.Medium)
+                            RadioButton(selected = name == reportTemplate,onClick = { reportTemplate = name; prefs.edit().putString("report_template",name).apply() })
+                        }
+                    }
+                }
+                Text("Used as the default for new reports.",fontSize = 12.sp)
+            }
+            "Data export" -> { DataExportPanel(database,theme) }
+        }
+        Spacer(Modifier.height(18.dp))
+    }
+}
+
+@Composable
+private fun SettingsMenuRow(title: String, subtitle: String, icon: ImageVector, theme: AppTheme, onClick: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().padding(vertical=3.dp).clickable(onClick=onClick), shape=RoundedCornerShape(12.dp), color=theme.panel) {
+        Row(Modifier.padding(horizontal=12.dp, vertical=10.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Icon(icon,null,tint=theme.accent,modifier=Modifier.size(23.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title,fontSize=14.sp,fontWeight=FontWeight.SemiBold,fontStyle=FontStyle.Normal)
+                Text(subtitle,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurface.copy(alpha=.72f),fontStyle=FontStyle.Normal)
+            }
+            Icon(Icons.Default.ChevronRight,null,tint=theme.accent)
         }
     }
 }
@@ -911,9 +1003,9 @@ private fun ColumnScope.WorkDoneScreen(database: AbdDatabase, theme: AppTheme) {
         check(prefs.edit().putString("requests", array.toString()).commit()) { "Unable to save request" }
         refresh++
     }
-    Spacer(Modifier.height(22.dp))
+    Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Work Done", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("Work Done", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Button(onClick = { add = true }) { Text("+ New") }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -926,9 +1018,9 @@ private fun ColumnScope.WorkDoneScreen(database: AbdDatabase, theme: AppTheme) {
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
         items(visible, key = { it.getString("id") }) { item ->
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(item.optString("shop"), fontWeight = FontWeight.Bold)
-                    Text("POS " + item.optString("pos"), fontSize = 12.sp, color = theme.accent)
+                    Text("POS " + item.optString("pos"), fontSize = 11.sp, color = theme.accent)
                     Text(item.optString("request"))
                     Text("Created: " + item.optString("created"), fontSize = 11.sp)
                     if (doneTab) Text("Completed: " + item.optString("completed"), fontSize = 11.sp)
@@ -994,6 +1086,9 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
 
     val collectionPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            preview = emptyList()
+            fingerprint = ""
+            message = ""
             busy = true
             scope.launch {
                 try {
