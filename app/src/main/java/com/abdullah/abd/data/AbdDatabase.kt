@@ -473,6 +473,8 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         val db = writableDatabase
         db.beginTransaction()
         try {
+            requireUnsubmittedToday()
+            requireOpenWeek()
             val shop = getShop(posId) ?: error("Shop not found")
             if (amount < 0) require(shop.totalDue - shop.collection < 0 && amount >= shop.totalDue - shop.collection - 0.000001) { "Payout exceeds remaining shop credit" }
             if (amount > 0) require(shop.totalDue - shop.collection > 0 && amount <= shop.totalDue - shop.collection + 0.000001) { "Collection exceeds remaining balance" }
@@ -538,16 +540,21 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
     }
 
     fun recordExpense(posId: String?, amount: Double, note: String = "", category: String = "Other") {
-        requireUnsubmittedToday()
-        requireOpenWeek()
         require(amount.isFinite() && amount > 0.0) { "Expense must be greater than zero" }
-        if (!posId.isNullOrBlank()) require(getShop(posId) != null) { "Shop not found" }
-        writableDatabase.insertOrThrow("expenses", null, ContentValues().apply {
-            put("pos_id", posId); put("amount", amount); put("spent_at", now()); put("note", note); put("category", category)
-        })
-        if (!posId.isNullOrBlank()) {
-            writableDatabase.execSQL("UPDATE shops SET expense = expense + ? WHERE pos_id = ?", arrayOf(amount, posId))
-        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            requireUnsubmittedToday()
+            requireOpenWeek()
+            if (!posId.isNullOrBlank()) require(getShop(posId) != null) { "Shop not found" }
+            db.insertOrThrow("expenses", null, ContentValues().apply {
+                put("pos_id", posId); put("amount", amount); put("spent_at", now()); put("note", note); put("category", category)
+            })
+            if (!posId.isNullOrBlank()) {
+                db.execSQL("UPDATE shops SET expense = expense + ? WHERE pos_id = ?", arrayOf(amount, posId))
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
 
     fun importCollectionEntries(rows: List<Triple<String, Double, Double>>, fingerprint: String) {
