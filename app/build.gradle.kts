@@ -94,6 +94,7 @@ tasks.named("preBuild").configure {
 }
 
 dependencies {
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
