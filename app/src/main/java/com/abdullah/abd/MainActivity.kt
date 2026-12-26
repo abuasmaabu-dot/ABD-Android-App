@@ -141,7 +141,7 @@ private fun AbdApp() {
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
                             icon = { Icon(icons[index], contentDescription = tab) },
-                            label = { Text(tab, fontSize = 10.sp) },
+                            label = { Text(if (tab == "Cash Submit") "Cash" else tab, fontSize = 9.sp, fontStyle = FontStyle.Normal, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = theme.accent, selectedTextColor = theme.accent, indicatorColor = theme.accent.copy(alpha = 0.14f), unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
                         )
                     }
@@ -176,8 +176,7 @@ private fun AbdApp() {
 private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val database = remember { AbdDatabase(context.applicationContext) }
-    var refresh by remember { mutableIntStateOf(0) }
-    val shops = remember(refresh) { database.allShops() }
+    val shops = remember { database.allShops() }
     val totalDue = shops.sumOf { it.totalDue }
     val collected = shops.sumOf { it.collection }
     val today = database.dailySummary()
@@ -186,63 +185,99 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     val positiveDue = shops.sumOf { it.totalDue.coerceAtLeast(0.0) }
     val recovered = shops.sumOf { it.collection.coerceIn(0.0, it.totalDue.coerceAtLeast(0.0)) }
     val progress = if (positiveDue > 0) (recovered / positiveDue).toFloat().coerceIn(0f, 1f) else 0f
-    Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Image(painterResource(R.drawable.abd_official_logo), contentDescription = null, modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
+    val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai"))
+    val gap = if (compact) 10.dp else 16.dp
+    Spacer(Modifier.height(gap))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Image(painterResource(R.drawable.abd_official_logo), contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
         Column(Modifier.weight(1f)) {
-            Text("ABD COLLECTS", fontSize = 21.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal, letterSpacing = 0.7.sp)
-            Text(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMM", Locale.US)), fontSize = 11.sp, color = theme.accent)
+            Text("ABD COLLECTS", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal, letterSpacing = 0.5.sp)
+            Text(date.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", Locale.US)), fontSize = 11.sp, color = theme.accent)
         }
-        IconButton(onClick = { onNavigate("Settings") }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = theme.accent) }
+        Surface(shape = RoundedCornerShape(10.dp), color = theme.panel) {
+            Text("${shops.size} POS", modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), fontSize = 11.sp, color = theme.accent)
+        }
     }
     val quotes = listOf("Consistency creates progress.", "Every detail matters.", "Small steps build lasting results.", "Stay focused on what matters.", "Discipline delivers results.", "Make today count.", "Progress begins with action.")
-    val quoteIndex = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).dayOfYear % quotes.size
-    if (context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE).getBoolean("daily_quote", true)) Text(quotes[quoteIndex], fontSize = 12.sp, fontStyle = FontStyle.Italic, color = theme.accent)
-    Spacer(Modifier.height(if (compact) 10.dp else 20.dp))
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
-        Column(Modifier.padding(if (compact) 14.dp else 20.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = showToday, onClick = { showToday = true }, label = { Text("Today") })
-                FilterChip(selected = !showToday, onClick = { showToday = false }, label = { Text("This week") })
-            }
-            Text(if (showToday) "NET AMOUNT TODAY" else "WEEKLY COLLECTION", fontSize = 11.sp, letterSpacing = 1.5.sp, color = theme.accent)
-            Spacer(Modifier.height(8.dp))
-            Text(money(if (showToday) today.netCollection else collected), fontSize = if (compact) 28.sp else 32.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
-            Text(database.activeWeek()?.let { "Week of $it" } ?: "No active week", fontSize = 12.sp)
-            Spacer(Modifier.height(if (compact) 8.dp else 18.dp))
-            (if (showToday) listOf("Collection" to today.collections, "Commission" to today.commissions, "Expenses" to today.expenses, "Weekly pending" to pending) else listOf("Total due" to totalDue, "Collected" to collected, "Pending" to pending)).forEach { item ->
-                HorizontalDivider(color = theme.accent.copy(alpha = 0.15f))
-                Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.first, Modifier.weight(1f), fontSize = 13.sp)
-                    Text(money(item.second), fontWeight = FontWeight.SemiBold)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = theme.accent, trackColor = theme.accent.copy(alpha = 0.12f))
-            Text("${(progress * 100).roundToInt()}% recovered  •  ${shops.size} shops", fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-        }
+    if (context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE).getBoolean("daily_quote", true)) {
+        Text(quotes[date.dayOfYear % quotes.size], fontSize = 11.sp, fontStyle = FontStyle.Italic, color = theme.accent, modifier = Modifier.padding(top = 6.dp))
     }
-    Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
-    Text("Quick actions", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Triple("Collect", Icons.Default.AddCard, "Shops"), Triple("Payments", Icons.Default.Payments, "Payments"), Triple("Cash", Icons.Default.AccountBalanceWallet, "Cash Submit")).forEach { action ->
-            Surface(modifier = Modifier.weight(1f).clickable { onNavigate(action.third) }, shape = RoundedCornerShape(14.dp), color = theme.panel) {
-                Column(Modifier.padding(vertical = if (compact) 10.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(action.second, null, tint = theme.accent)
-                    Text(action.first, fontSize = 12.sp)
+    Spacer(Modifier.height(gap))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("COLLECTION OVERVIEW", Modifier.weight(1f), fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = theme.accent)
+        Text(if (database.isActiveWeekClosed()) "CLOSED" else if (database.activeWeek() == null) "NO WEEK" else "OPEN", fontSize = 10.sp, color = theme.accent)
+    }
+    Spacer(Modifier.height(8.dp))
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = theme.panel) {
+        Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            listOf("TODAY", "THIS WEEK").forEachIndexed { index, title ->
+                val selected = showToday == (index == 0)
+                Surface(modifier = Modifier.weight(1f).clickable { showToday = index == 0 }, shape = RoundedCornerShape(9.dp), color = if (selected) theme.accent else theme.panel) {
+                    Text(title, modifier = Modifier.padding(vertical = 9.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
     }
-    Spacer(Modifier.height(20.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { onNavigate("Import Center") }, modifier = Modifier.weight(1f)) { Text("Import Center", fontSize = 12.sp) }
-        OutlinedButton(onClick = { onNavigate("Work Done") }, modifier = Modifier.weight(1f)) { Text("Work Done", fontSize = 12.sp) }
+    Spacer(Modifier.height(8.dp))
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = theme.panel, border = androidx.compose.foundation.BorderStroke(1.dp, theme.accent.copy(alpha = 0.25f))) {
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Box(Modifier.width(4.dp).fillMaxHeight().background(theme.accent))
+            Column(Modifier.weight(1f).padding(if (compact) 14.dp else 20.dp)) {
+                Text(if (showToday) "NET CASH TODAY" else "WEEKLY COLLECTION", color = theme.accent, fontSize = 11.sp, letterSpacing = 1.1.sp)
+                Spacer(Modifier.height(5.dp))
+                Text(money(if (showToday) today.netCollection else collected), fontSize = if (compact) 30.sp else 34.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
+                Spacer(Modifier.height(5.dp))
+                Text(database.activeWeek()?.let { "Week of $it" } ?: "Import weekly balances to begin", fontSize = 11.sp, color = theme.accent)
+            }
+        }
     }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(8.dp))
+    val figures = if (showToday) listOf("Collection" to today.collections, "Commission" to today.commissions, "Expenses" to today.expenses, "Weekly pending" to pending)
+        else listOf("Total due" to totalDue, "Collected" to collected, "Pending" to pending)
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = theme.panel) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+            figures.forEachIndexed { index, figure ->
+                if (index > 0) HorizontalDivider(color = theme.accent.copy(alpha = 0.12f))
+                Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 7.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(figure.first, Modifier.weight(1f), fontSize = 12.sp, fontStyle = FontStyle.Normal)
+                    Text(money(figure.second), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontStyle = FontStyle.Normal)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(gap))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("WEEKLY RECOVERY", Modifier.weight(1f), color = theme.accent, fontSize = 10.sp, letterSpacing = 1.sp)
+        Text("${(progress * 100).roundToInt()}%", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+    }
+    Spacer(Modifier.height(5.dp))
+    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(4.dp)), color = theme.accent, trackColor = theme.accent.copy(alpha = 0.12f))
+    Spacer(Modifier.height(gap))
+    Button(onClick = { onNavigate("Shops") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
+        Icon(Icons.Default.AddCard, null)
+        Spacer(Modifier.width(8.dp))
+        Text("START COLLECTION", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Spacer(Modifier.weight(1f))
+        Icon(Icons.Default.ChevronRight, null)
+    }
+    Spacer(Modifier.height(8.dp))
+    val actions = listOf(Triple("Payments", Icons.Default.Payments, "Payments"), Triple("Cash submit", Icons.Default.AccountBalanceWallet, "Cash Submit"), Triple("Import center", Icons.Default.Description, "Import Center"), Triple("Work done", Icons.Default.CheckCircle, "Work Done"))
+    actions.chunked(2).forEach { group ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            group.forEach { action ->
+                Surface(Modifier.weight(1f).clickable { onNavigate(action.third) }, shape = RoundedCornerShape(12.dp), color = theme.panel) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = if (compact) 11.dp else 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(action.second, null, tint = theme.accent, modifier = Modifier.size(19.dp))
+                        Text(action.first, Modifier.weight(1f), fontSize = 11.sp, fontStyle = FontStyle.Normal)
+                        Icon(Icons.Default.ChevronRight, null, tint = theme.accent, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
     ShortagePanel(database, theme)
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(16.dp))
 }
 
 @Composable
