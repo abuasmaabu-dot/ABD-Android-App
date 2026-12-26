@@ -222,6 +222,57 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         } finally { db.endTransaction() }
     }
 
+    // Keep statement figures separate from actual cash transactions.
+    internal fun saveVerifiedInvoices(rows: List<com.abdullah.abd.InvoicePreview>): Pair<Int, Int> {
+        require(rows.isNotEmpty()) { "No invoices selected" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            requireOpenWeek()
+            val week = activeWeek() ?: error("Import the weekly balance Excel first")
+            require(rows.all { it.date.toString() == week }) { "Invoice date must match the active accounting week" }
+            db.execSQL("""CREATE TABLE IF NOT EXISTS verified_invoices (
+                invoice_no TEXT PRIMARY KEY NOT NULL, week_start TEXT NOT NULL,
+                pos_id TEXT NOT NULL, shop_name TEXT NOT NULL, customer TEXT NOT NULL,
+                period_start TEXT NOT NULL, period_end TEXT NOT NULL,
+                sales TEXT NOT NULL, statement_commission TEXT NOT NULL, redeemed TEXT NOT NULL,
+                due TEXT NOT NULL, saved_at TEXT NOT NULL, UNIQUE(week_start,pos_id)
+            )""")
+            var saved = 0
+            var duplicates = 0
+            rows.forEach { row ->
+                val shop = getShop(row.pos) ?: error("Unknown POS: ${row.pos}")
+                require(shop.shopName.trim().equals(row.shop.trim(), true)) { "Shop name mismatch: ${row.pos}" }
+                require(kotlin.math.abs(shop.totalDue - row.due.toDouble()) < 0.005) { "Excel due mismatch: ${row.pos}. Reconcile before saving." }
+                val values = listOf(row.invoice, week, row.pos, row.shop, row.customer, row.from.toString(), row.to.toString(),
+                    row.sales.toPlainString(), row.commission.toPlainString(), row.redeem.toPlainString(), row.due.toPlainString())
+                val exists = db.rawQuery("SELECT invoice_no,week_start,pos_id,shop_name,customer,period_start,period_end,sales,statement_commission,redeemed,due FROM verified_invoices WHERE invoice_no=? OR (week_start=? AND pos_id=?)", arrayOf(row.invoice,week,row.pos)).use { cursor ->
+                    if (!cursor.moveToFirst()) false else {
+                        require(values.indices.all { cursor.getString(it) == values[it] } && !cursor.moveToNext()) { "Conflicting saved invoice for POS ${row.pos}" }
+                        true
+                    }
+                }
+                if (exists) duplicates++ else {
+                    db.insertOrThrow("verified_invoices", null, ContentValues().apply {
+                        listOf("invoice_no","week_start","pos_id","shop_name","customer","period_start","period_end","sales","statement_commission","redeemed","due").forEachIndexed { i, key -> put(key,values[i]) }
+                        put("saved_at", now())
+                    })
+                    saved++
+                }
+            }
+            db.setTransactionSuccessful()
+            return saved to duplicates
+        } finally { db.endTransaction() }
+    }
+
+    internal fun verifiedInvoiceCount(): Int {
+        val db = readableDatabase
+        val week = activeWeek() ?: return 0
+        val exists = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='verified_invoices'",null).use { it.moveToFirst() }
+        if (!exists) return 0
+        return db.rawQuery("SELECT COUNT(*) FROM verified_invoices WHERE week_start=?",arrayOf(week)).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+    }
+
     private fun createSubmissionTables(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS cash_submissions (
