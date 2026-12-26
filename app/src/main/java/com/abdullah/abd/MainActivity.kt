@@ -898,6 +898,10 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
     var invoices by remember { mutableStateOf<List<Pair<InvoicePreview, String>>>(emptyList()) }
     var rejected by remember { mutableStateOf<List<String>>(emptyList()) }
     var progress by remember { mutableStateOf("") }
+    var savedCount by remember { mutableStateOf(database.verifiedInvoiceCount()) }
+    var confirmInvoices by remember { mutableStateOf(false) }
+    val eligible = invoices.filter { it.second == "POS and current due match" && it.first.date.toString() == database.activeWeek() }.map { it.first }
+
 
     val collectionPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -991,6 +995,7 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
         Spacer(Modifier.height(12.dp))
         Text("Import Center", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("Review documents before updating records", fontSize = 12.sp)
+        Text("Saved invoices this week: $savedCount", fontSize = 12.sp)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = openWeekly, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Weekly balance Excel") }
@@ -1013,7 +1018,9 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
                     Text("Total sales: " + money(invoices.sumOf { it.first.sales.toDouble() }))
                     Text("Statement commission: " + money(invoices.sumOf { it.first.commission.toDouble() }))
                     Text("Total due (signed): " + money(invoices.sumOf { it.first.due.toDouble() }))
-                    Text("Read-only preview. Invoice commission is already deducted from statement due.", fontSize = 12.sp)
+                    Text("Statement commission is already deducted from due. Saving invoices does not record cash or change balances.", fontSize = 12.sp)
+                    Text("Eligible to save: ${eligible.size} of ${invoices.size}", fontSize = 12.sp)
+                    Button(onClick = { confirmInvoices = true }, enabled = !busy && eligible.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Save matching invoices") }
                     if (invoices.map { it.first.date }.distinct().size > 1) Text("Mixed invoice weeks - review separately.", color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -1038,6 +1045,29 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
         }
 
     }
+    if (confirmInvoices) AlertDialog(
+        onDismissRequest = { confirmInvoices = false },
+        title = { Text("Save verified invoices?") },
+        text = { Text("Save ${eligible.size} matching statements for the active week. Unmatched or older invoices are excluded. Existing collection, expense and due amounts will not change.") },
+        confirmButton = { TextButton(onClick = {
+            confirmInvoices = false
+            val rows = eligible.toList()
+            busy = true
+            scope.launch {
+                try {
+                    val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val counts = database.saveVerifiedInvoices(rows)
+                        Triple(counts.first, counts.second, database.verifiedInvoiceCount())
+                    }
+                    savedCount = result.third
+                    message = "${result.first} saved, ${result.second} already saved. No cash or balances changed."
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { message = e.message ?: "Save failed" }
+                finally { busy = false }
+            }
+        }) { Text("Confirm save") } },
+        dismissButton = { TextButton(onClick = { confirmInvoices = false }) { Text("Cancel") } }
+    )
     if (preview.isNotEmpty()) AlertDialog(onDismissRequest = { preview = emptyList() }, title = { Text("Review collection import") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("Entries: ${preview.size}")
