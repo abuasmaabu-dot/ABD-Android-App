@@ -297,6 +297,21 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         """.trimIndent())
     }
 
+    data class SavedCashSubmission(val expected: Double, val submitted: Double, val counts: Map<Int, Int>)
+
+    fun savedCashSubmission(date: String): SavedCashSubmission? {
+        val db = readableDatabase
+        val row = db.rawQuery("SELECT id,total_amount,submitted_amount FROM cash_submissions WHERE submitted_date=? ORDER BY id DESC LIMIT 1", arrayOf(date)).use {
+            if (!it.moveToFirst()) return null
+            Triple(it.getLong(0), it.getDouble(1), it.getDouble(2))
+        }
+        val counts = mutableMapOf<Int, Int>()
+        db.rawQuery("SELECT denomination,note_count FROM cash_submission_denominations WHERE submission_id=?", arrayOf(row.first.toString())).use {
+            while (it.moveToNext()) counts[it.getInt(0)] = it.getInt(1)
+        }
+        return SavedCashSubmission(row.second,row.third,counts.toMap())
+    }
+
     fun hasCashSubmission(date: String): Boolean =
         readableDatabase.rawQuery("SELECT 1 FROM cash_submissions WHERE submitted_date = ? LIMIT 1", arrayOf(date)).use { it.moveToFirst() }
 
