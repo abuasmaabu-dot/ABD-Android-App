@@ -425,6 +425,40 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         }
     }
 
+    data class CorrectablePayment(val id: Long, val pos: String, val shop: String, val amount: Double, val time: String, val note: String)
+
+    fun correctablePayments(): List<CorrectablePayment> {
+        val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).toString()
+        val week = activeWeek() ?: return emptyList()
+        if (date < week || date > java.time.LocalDate.parse(week).plusDays(6).toString() || isActiveWeekClosed() || hasCashSubmission(date)) return emptyList()
+        val db = readableDatabase
+        val auditExists = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='payment_corrections'", null).use { it.moveToFirst() }
+        val auditFilter = if (auditExists) " AND NOT EXISTS (SELECT 1 FROM payment_corrections c WHERE c.original_id=p.id OR c.reversal_id=p.id)" else ""
+        return db.rawQuery("SELECT p.id,p.pos_id,s.shop_name,p.amount,p.paid_at,p.note FROM payments p JOIN shops s ON s.pos_id=p.pos_id WHERE substr(p.paid_at,1,10)=? AND NOT EXISTS (SELECT 1 FROM commissions c WHERE c.pos_id=p.pos_id AND substr(c.recorded_at,1,10)=?)" + auditFilter + " ORDER BY p.id DESC", arrayOf(date,date)).use { cursor ->
+            buildList { while(cursor.moveToNext()) add(CorrectablePayment(cursor.getLong(0),cursor.getString(1),cursor.getString(2),cursor.getDouble(3),cursor.getString(4),cursor.getString(5))) }
+        }
+    }
+
+    fun reverseCollection(paymentId: Long, reason: String) {
+        require(reason.trim().length in 3..200) { "Enter a correction reason (3–200 characters)" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val payment = correctablePayments().singleOrNull { it.id == paymentId }
+                ?: error("Entry is not eligible for correction. Check date, commission and cash submission.")
+            db.execSQL("CREATE TABLE IF NOT EXISTS payment_corrections(original_id INTEGER PRIMARY KEY,reversal_id INTEGER UNIQUE NOT NULL,reason TEXT NOT NULL,corrected_at TEXT NOT NULL)")
+            val stamp = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Dubai")).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+            val reversalId = db.insertOrThrow("payments",null,ContentValues().apply {
+                put("pos_id",payment.pos); put("amount",-payment.amount); put("paid_at",stamp); put("note","REVERSAL #$paymentId: "+reason.trim())
+            })
+            db.execSQL("UPDATE shops SET collection=collection-? WHERE pos_id=?",arrayOf(payment.amount,payment.pos))
+            db.insertOrThrow("payment_corrections",null,ContentValues().apply {
+                put("original_id",paymentId); put("reversal_id",reversalId); put("reason",reason.trim()); put("corrected_at",stamp)
+            })
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     fun recordCollection(posId: String, amount: Double, commission: Double = 0.0, note: String = "") {
         requireOpenWeek()
         require(amount.isFinite() && amount != 0.0) { "Enter a nonzero collection or credit payout" }
@@ -434,6 +468,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         try {
             val shop = getShop(posId) ?: error("Shop not found")
             if (amount < 0) require(shop.totalDue - shop.collection < 0 && amount >= shop.totalDue - shop.collection - 0.000001) { "Payout exceeds remaining shop credit" }
+            if (amount > 0) require(shop.totalDue - shop.collection > 0 && amount <= shop.totalDue - shop.collection + 0.000001) { "Collection exceeds remaining balance" }
             db.insertOrThrow("payments", null, ContentValues().apply {
                 put("pos_id", posId); put("amount", amount); put("paid_at", now()); put("note", note)
             })
