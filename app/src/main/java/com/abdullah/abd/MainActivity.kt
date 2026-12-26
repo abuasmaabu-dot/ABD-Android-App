@@ -700,6 +700,7 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
         SettingsMenuRow("Import Center","Excel and verified PDF invoices",Icons.Default.Description,theme) { navigate("Import Center") }
         SettingsMenuRow("Payments & expenses","Bonus, Wi-Fi and expense categories",Icons.Default.Payments,theme) { navigate("Payments") }
         SettingsMenuRow("Weekly closing and reports","Review and export",Icons.Default.Assessment,theme) { navigate("Reports") }
+        SettingsMenuRow("Collection corrections","Review and reverse an incorrect entry",Icons.Default.History,theme) { section = "Collection corrections" }
         SettingsMenuRow("Data export","Save an encrypted data snapshot",Icons.Default.Security,theme) { section = "Data export" }
         Spacer(Modifier.height(14.dp))
         Text("Local-first Android app • ABD COLLECTS", fontSize = 11.sp, color = theme.accent)
@@ -834,6 +835,7 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
                 }
                 Text("Used as the default for new reports.",fontSize = 12.sp)
             }
+            "Collection corrections" -> { CollectionCorrectionPanel(database,theme) }
             "Data export" -> { DataExportPanel(database,theme) }
         }
         Spacer(Modifier.height(18.dp))
