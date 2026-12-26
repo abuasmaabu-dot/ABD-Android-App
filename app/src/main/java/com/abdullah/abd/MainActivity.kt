@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -79,15 +80,27 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val prefs = remember { getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
-            val openingStyle = remember { prefs.getInt("opening_style", 0).coerceIn(0, 9) }
+            val openingStyle = remember {
+                if (prefs.getBoolean("opening_shuffle", false)) {
+                    (java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Dubai")).hour % openingColors.size)
+                } else prefs.getInt("opening_style", 0).coerceIn(0, 9)
+            }
             val openingEnabled = remember { prefs.getBoolean("opening_enabled", true) }
             var opening by remember { mutableStateOf(openingEnabled) }
-            LaunchedEffect(Unit) { if (openingEnabled) kotlinx.coroutines.delay(1500); opening = false }
-            if (opening) Box(Modifier.fillMaxSize().background(openingColors[openingStyle]), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                    Image(painterResource(R.drawable.abd_official_logo), contentDescription = "ABD COLLECTS", modifier = Modifier.fillMaxWidth(0.7f), contentScale = ContentScale.Fit)
-                    Spacer(Modifier.height(18.dp))
-                    Text("ABD COLLECTS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            LaunchedEffect(Unit) { if (openingEnabled) kotlinx.coroutines.delay(1200); opening = false }
+            if (opening) {
+                val opacity = remember { androidx.compose.animation.core.Animatable(0f) }
+                val scale = remember { androidx.compose.animation.core.Animatable(0.94f) }
+                LaunchedEffect(Unit) { opacity.animateTo(1f, androidx.compose.animation.core.tween(450)) }
+                LaunchedEffect(Unit) { scale.animateTo(1f, androidx.compose.animation.core.tween(500)) }
+                Box(Modifier.fillMaxSize().background(openingColors[openingStyle]), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp).graphicsLayer { alpha = opacity.value; scaleX = scale.value; scaleY = scale.value }) {
+                        Image(painterResource(R.drawable.abd_official_logo), contentDescription = "ABD COLLECTS", modifier = Modifier.size(180.dp), contentScale = ContentScale.Fit)
+                        Spacer(Modifier.height(20.dp))
+                        Text("ABD COLLECTS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = appFontFamily(20), letterSpacing = 2.sp)
+                        Spacer(Modifier.height(18.dp))
+                        Box(Modifier.width(40.dp).height(3.dp).background(Color(0xFF68D6C5), RoundedCornerShape(2.dp)))
+                    }
                 }
             } else AbdApp()
         }
@@ -106,7 +119,7 @@ private fun AbdApp() {
     var typeStyle by remember { mutableIntStateOf(preferences.getInt("type_style", 1).coerceIn(0, 3)) }
     var graphic by remember { mutableIntStateOf(preferences.getInt("dashboard_graphic", 0).coerceIn(0, 20)) }
     var intensity by remember { mutableIntStateOf(preferences.getInt("graphic_intensity", 30).coerceIn(0, 100)) }
-    var compactDashboard by remember { mutableStateOf(preferences.getBoolean("compact_dashboard", false)) }
+    var compactDashboard by remember { mutableStateOf(preferences.getBoolean("compact_dashboard", true)) }
     val deviceDensity = LocalDensity.current
     val theme = themes[selectedTheme]
     val appFont = appFontFamily(selectedFont)
@@ -173,26 +186,33 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     val positiveDue = shops.sumOf { it.totalDue.coerceAtLeast(0.0) }
     val recovered = shops.sumOf { it.collection.coerceIn(0.0, it.totalDue.coerceAtLeast(0.0)) }
     val progress = if (positiveDue > 0) (recovered / positiveDue).toFloat().coerceIn(0f, 1f) else 0f
-    Spacer(Modifier.height(24.dp))
-    Text("ABD COLLECTS", fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Image(painterResource(R.drawable.abd_official_logo), contentDescription = null, modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
+        Column(Modifier.weight(1f)) {
+            Text("ABD COLLECTS", fontSize = 21.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal, letterSpacing = 0.7.sp)
+            Text(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, dd MMM", Locale.US)), fontSize = 11.sp, color = theme.accent)
+        }
+        IconButton(onClick = { onNavigate("Settings") }) { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = theme.accent) }
+    }
     val quotes = listOf("Consistency creates progress.", "Every detail matters.", "Small steps build lasting results.", "Stay focused on what matters.", "Discipline delivers results.", "Make today count.", "Progress begins with action.")
     val quoteIndex = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).dayOfYear % quotes.size
     if (context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE).getBoolean("daily_quote", true)) Text(quotes[quoteIndex], fontSize = 12.sp, fontStyle = FontStyle.Italic, color = theme.accent)
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(if (compact) 10.dp else 20.dp))
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(if (compact) 14.dp else 20.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = showToday, onClick = { showToday = true }, label = { Text("Today") })
                 FilterChip(selected = !showToday, onClick = { showToday = false }, label = { Text("This week") })
             }
             Text(if (showToday) "NET AMOUNT TODAY" else "WEEKLY COLLECTION", fontSize = 11.sp, letterSpacing = 1.5.sp, color = theme.accent)
             Spacer(Modifier.height(8.dp))
-            Text(money(if (showToday) today.netCollection else collected), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(money(if (showToday) today.netCollection else collected), fontSize = if (compact) 28.sp else 32.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
             Text(database.activeWeek()?.let { "Week of $it" } ?: "No active week", fontSize = 12.sp)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 18.dp))
             (if (showToday) listOf("Collection" to today.collections, "Commission" to today.commissions, "Expenses" to today.expenses, "Weekly pending" to pending) else listOf("Total due" to totalDue, "Collected" to collected, "Pending" to pending)).forEach { item ->
                 HorizontalDivider(color = theme.accent.copy(alpha = 0.15f))
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(item.first, Modifier.weight(1f), fontSize = 13.sp)
                     Text(money(item.second), fontWeight = FontWeight.SemiBold)
                 }
@@ -202,13 +222,13 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
             Text("${(progress * 100).roundToInt()}% recovered  •  ${shops.size} shops", fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
     Text("Quick actions", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Triple("Collect", Icons.Default.AddCard, "Payments"), Triple("Shops", Icons.Default.Store, "Shops"), Triple("Reports", Icons.Default.Description, "Reports")).forEach { action ->
+        listOf(Triple("Collect", Icons.Default.AddCard, "Shops"), Triple("Payments", Icons.Default.Payments, "Payments"), Triple("Cash", Icons.Default.AccountBalanceWallet, "Cash Submit")).forEach { action ->
             Surface(modifier = Modifier.weight(1f).clickable { onNavigate(action.third) }, shape = RoundedCornerShape(14.dp), color = theme.panel) {
-                Column(Modifier.padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(vertical = if (compact) 10.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(action.second, null, tint = theme.accent)
                     Text(action.first, fontSize = 12.sp)
                 }
@@ -216,9 +236,9 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
         }
     }
     Spacer(Modifier.height(20.dp))
-    OutlinedButton(onClick = { onNavigate("Import Center") }, modifier = Modifier.fillMaxWidth()) { Text("Import Center") }
-    OutlinedButton(onClick = { onNavigate("Work Done") }, modifier = Modifier.fillMaxWidth()) {
-        Text("Work Done")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { onNavigate("Import Center") }, modifier = Modifier.weight(1f)) { Text("Import Center", fontSize = 12.sp) }
+        OutlinedButton(onClick = { onNavigate("Work Done") }, modifier = Modifier.weight(1f)) { Text("Work Done", fontSize = 12.sp) }
     }
     Spacer(Modifier.height(10.dp))
     ShortagePanel(database, theme)
@@ -546,7 +566,12 @@ private fun appFontFamily(index: Int): FontFamily = when (index) {
     17 -> FontFamily(Font(R.font.oswald_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
     18 -> FontFamily(Font(R.font.lato_abd, weight = FontWeight.Bold))
     19 -> FontFamily(Font(R.font.spacegrotesk_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
-    20 -> FontFamily(Font(R.font.lexend_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
+    20 -> FontFamily(
+        Font(R.font.lexend_abd, weight = FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+        Font(R.font.lexend_abd, weight = FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+        Font(R.font.lexend_abd, weight = FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+        Font(R.font.lexend_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700)))
+    )
     else -> FontFamily(
         Font(R.font.nunito_variable, weight = FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
         Font(R.font.nunito_variable, weight = FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
@@ -557,6 +582,7 @@ private fun appFontFamily(index: Int): FontFamily = when (index) {
 
 private fun appTypography(family: FontFamily, style: Int): Typography {
     val weight = if (style == 1 || style == 3) FontWeight.Bold else FontWeight.Normal
+    val bodyWeight = if (style == 1 || style == 3) FontWeight.Medium else FontWeight.Normal
     val slant = if (style >= 2) FontStyle.Italic else FontStyle.Normal
     val base = Typography()
     return base.copy(
@@ -569,12 +595,12 @@ private fun appTypography(family: FontFamily, style: Int): Typography {
         titleLarge = base.titleLarge.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
         titleMedium = base.titleMedium.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
         titleSmall = base.titleSmall.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
-        bodyLarge = base.bodyLarge.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
-        bodyMedium = base.bodyMedium.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
-        bodySmall = base.bodySmall.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
-        labelLarge = base.labelLarge.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
-        labelMedium = base.labelMedium.copy(fontFamily = family, fontWeight = weight, fontStyle = slant),
-        labelSmall = base.labelSmall.copy(fontFamily = family, fontWeight = weight, fontStyle = slant)
+        bodyLarge = base.bodyLarge.copy(fontFamily = family, fontWeight = bodyWeight, fontStyle = slant),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family, fontWeight = bodyWeight, fontStyle = slant),
+        bodySmall = base.bodySmall.copy(fontFamily = family, fontWeight = bodyWeight, fontStyle = slant),
+        labelLarge = base.labelLarge.copy(fontFamily = family, fontWeight = bodyWeight, fontStyle = slant),
+        labelMedium = base.labelMedium.copy(fontFamily = family, fontWeight = bodyWeight, fontStyle = slant),
+        labelSmall = base.labelSmall.copy(fontFamily = family, fontWeight = bodyWeight, fontStyle = slant)
     )
 }
 
@@ -584,6 +610,7 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     var quote by remember { mutableStateOf(prefs.getBoolean("daily_quote", true)) }
     var openingEnabled by remember { mutableStateOf(prefs.getBoolean("opening_enabled", true)) }
     var openingStyle by remember { mutableIntStateOf(prefs.getInt("opening_style", 0).coerceIn(0, 9)) }
+    var openingShuffle by remember { mutableStateOf(prefs.getBoolean("opening_shuffle", false)) }
 
     Spacer(Modifier.height(26.dp))
     Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
@@ -592,12 +619,16 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
         Text("Daily motivational quote", modifier = Modifier.weight(1f))
         Switch(checked = quote, onCheckedChange = { quote = it; prefs.edit().putBoolean("daily_quote", it).apply() })
     }
-    OutlinedButton(onClick = { onSelect(10); onFontSelect(20); onFontPercent(100); onTypeStyle(1); onGraphic(0); onIntensity(30); onCompactDashboard(false); quote = true; prefs.edit().putBoolean("daily_quote", true).apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restore default appearance") }
+    OutlinedButton(onClick = { onSelect(10); onFontSelect(20); onFontPercent(100); onTypeStyle(1); onGraphic(0); onIntensity(30); onCompactDashboard(true); quote = true; prefs.edit().putBoolean("daily_quote", true).apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restore default appearance") }
     Spacer(Modifier.height(20.dp))
     Text("OPENING SCREEN", fontWeight = FontWeight.Bold)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Show opening screen", modifier = Modifier.weight(1f))
         Switch(checked = openingEnabled, onCheckedChange = { openingEnabled = it; prefs.edit().putBoolean("opening_enabled", it).apply() })
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Hourly opening colour rotation", modifier = Modifier.weight(1f))
+        Switch(checked = openingShuffle, onCheckedChange = { openingShuffle = it; prefs.edit().putBoolean("opening_shuffle", it).apply() })
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         openingColors.forEachIndexed { index, color ->
