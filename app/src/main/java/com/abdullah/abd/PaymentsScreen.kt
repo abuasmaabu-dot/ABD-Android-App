@@ -30,32 +30,35 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
     var message by remember { mutableStateOf("") }
     val shops = remember(refresh) { database.allShops() }
     val summary = remember(refresh) {
-        val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai")).toString()
         database.dailySummary(date)
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-    Spacer(Modifier.height(22.dp))
-    Text("Payments", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(12.dp))
+    Text("Payments", fontSize = 23.sp, fontWeight = FontWeight.Bold)
     Text("Collections, expenses & commissions", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 13.sp)
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(10.dp))
 
-    Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
-        Column(Modifier.padding(16.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(12.dp)) {
             Text("TODAY'S OVERVIEW", fontWeight = FontWeight.Bold, color = theme.accent, fontSize = 11.sp, letterSpacing = 1.6.sp)
             Spacer(Modifier.height(7.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("COLLECTION", fontSize = 11.sp, color = theme.accent)
                     Text(String.format(Locale.US, "AED %,.2f", summary.collections), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
-                Column(Modifier.weight(1f)) {
-                    Text("NET AMOUNT", fontSize = 11.sp, color = theme.accent)
-                    Text(String.format(Locale.US, "AED %,.2f", summary.netCollection), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Surface(Modifier.weight(1f), color = theme.accent.copy(alpha = 0.12f), shape = RoundedCornerShape(10.dp)) {
+                    Column(Modifier.padding(9.dp)) {
+                        Text("NET AMOUNT", fontSize = 11.sp, color = theme.accent)
+                        Text(String.format(Locale.US, "AED %,.2f", summary.netCollection), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
             SummaryLine("Commission paid", summary.commissions, true)
+            SummaryLine("Expenses paid", summary.expenses)
             var expenseMenuExpanded by remember { mutableStateOf(false) }
             var addingCategory by remember { mutableStateOf(false) }
             var categoryName by remember { mutableStateOf("") }
@@ -65,8 +68,8 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
             val breakdown = remember(refresh, summary.date) { database.expenseBreakdown(summary.date) }
             TextButton(onClick = { expenseMenuExpanded = !expenseMenuExpanded }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("EXPENSES", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(String.format(Locale.US, "AED %,.2f", summary.expenses), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Expense breakdown / entry", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    
                     Text(if (expenseMenuExpanded) "  ▴" else "  ▾")
                 }
             }
@@ -116,7 +119,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
     }
     Spacer(Modifier.height(14.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        Button(onClick = { showCollection = true }, modifier = Modifier.weight(1f).height(54.dp), enabled = shops.isNotEmpty(), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = androidx.compose.ui.graphics.Color(0xFF101216))) {
+        Button(onClick = { showCollection = true }, modifier = Modifier.weight(1f).height(48.dp), enabled = shops.isNotEmpty(), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = MaterialTheme.colorScheme.onPrimary)) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(Modifier.width(4.dp))
             Text("Collection")
@@ -132,7 +135,8 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
     Spacer(Modifier.height(12.dp))
     MonthlyWifiPanel(database, shops, theme) { refresh++ }
     if (shops.isEmpty()) Text("Add shops first to record collections.", fontSize = 13.sp)
-
+    if (message.isNotBlank()) Text(message, color = theme.accent, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+    Spacer(Modifier.height(12.dp))
     }
     if (showCollection) {
         CollectionDialog(shops, theme, onDismiss = { showCollection = false }, onSave = { pos, amount, commission, note ->
@@ -153,9 +157,6 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
                 showExpense = false
             } catch (e: Exception) { message = e.message ?: "Could not save expense." }
         })
-    }
-    if (message.isNotBlank()) {
-        Text(message, color = theme.accent, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
     }
 }
 
