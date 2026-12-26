@@ -89,19 +89,7 @@ class MainActivity : ComponentActivity() {
             var opening by remember { mutableStateOf(openingEnabled) }
             LaunchedEffect(Unit) { if (openingEnabled) kotlinx.coroutines.delay(1200); opening = false }
             if (opening) {
-                val opacity = remember { androidx.compose.animation.core.Animatable(0f) }
-                val scale = remember { androidx.compose.animation.core.Animatable(0.94f) }
-                LaunchedEffect(Unit) { opacity.animateTo(1f, androidx.compose.animation.core.tween(450)) }
-                LaunchedEffect(Unit) { scale.animateTo(1f, androidx.compose.animation.core.tween(500)) }
-                Box(Modifier.fillMaxSize().background(openingColors[openingStyle]), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp).graphicsLayer { alpha = opacity.value; scaleX = scale.value; scaleY = scale.value }) {
-                        Image(painterResource(R.drawable.abd_official_logo), contentDescription = "ABD COLLECTS", modifier = Modifier.size(180.dp), contentScale = ContentScale.Fit)
-                        Spacer(Modifier.height(20.dp))
-                        Text("ABD COLLECTS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = appFontFamily(20), letterSpacing = 2.sp)
-                        Spacer(Modifier.height(18.dp))
-                        Box(Modifier.width(40.dp).height(3.dp).background(Color(0xFF68D6C5), RoundedCornerShape(2.dp)))
-                    }
-                }
+                AbdOpeningArtwork(openingStyle, openingColors[openingStyle], Modifier.fillMaxSize())
             } else AbdApp()
         }
     }
@@ -189,7 +177,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     val gap = if (compact) 10.dp else 16.dp
     Spacer(Modifier.height(gap))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Image(painterResource(R.drawable.abd_official_logo), contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
+        Image(painterResource(AbdIconStudio.logoResource(LocalContext.current)), contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
         Column(Modifier.weight(1f)) {
             Text("ABD COLLECTS", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal, letterSpacing = 0.5.sp)
             Text(date.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", Locale.US)), fontSize = 11.sp, color = theme.accent)
@@ -646,10 +634,12 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     var openingEnabled by remember { mutableStateOf(prefs.getBoolean("opening_enabled", true)) }
     var openingStyle by remember { mutableIntStateOf(prefs.getInt("opening_style", 0).coerceIn(0, 9)) }
     var openingShuffle by remember { mutableStateOf(prefs.getBoolean("opening_shuffle", false)) }
+    var previewOpening by remember { mutableStateOf(false) }
 
     Spacer(Modifier.height(26.dp))
     Text("Personalise ABD", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = theme.accent)
     Text("Choose your interface style and typography", color = Color.Gray)
+    AppIconStudio(theme)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Daily motivational quote", modifier = Modifier.weight(1f))
         Switch(checked = quote, onCheckedChange = { quote = it; prefs.edit().putBoolean("daily_quote", it).apply() })
@@ -667,13 +657,21 @@ private fun SettingsScreen(selected: Int, onSelect: (Int) -> Unit, selectedFont:
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         openingColors.forEachIndexed { index, color ->
-            Card(Modifier.size(85.dp, 100.dp).clickable { openingStyle = index; prefs.edit().putInt("opening_style", index).apply() }, colors = CardDefaults.cardColors(containerColor = color)) {
-                Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Image(painterResource(R.drawable.abd_official_logo), contentDescription = "Opening style ${index+1}", modifier = Modifier.size(42.dp))
-                    Text(if (openingStyle == index) "Selected" else "Style ${index+1}", color = Color.White, fontSize = 10.sp)
+            Card(onClick = { openingStyle = index; openingShuffle = false; prefs.edit().putInt("opening_style", index).putBoolean("opening_shuffle", false).apply() }, modifier = Modifier.width(110.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    AbdOpeningArtwork(index, color, Modifier.fillMaxWidth().height(140.dp), animate = false)
+                    Text(openingStyleNames[index], fontSize = 10.sp, modifier = Modifier.padding(4.dp))
+                    Text(if (openingStyle == index && !openingShuffle) "Selected" else "Select", color = theme.accent, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
                 }
             }
         }
+    }
+    OutlinedButton(onClick = { previewOpening = true }, modifier = Modifier.fillMaxWidth()) { Text("Preview opening animation") }
+    if (previewOpening) {
+        val previewStyle = if (openingShuffle) java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Dubai")).hour % openingColors.size else openingStyle
+        AlertDialog(onDismissRequest = { previewOpening = false }, title = { Text(openingStyleNames[previewStyle]) }, text = {
+            AbdOpeningArtwork(previewStyle, openingColors[previewStyle], Modifier.fillMaxWidth().height(340.dp))
+        }, confirmButton = { TextButton(onClick = { previewOpening = false }) { Text("Done") } })
     }
     Spacer(Modifier.height(16.dp))
     Text("FONT SIZE: $fontPercent%", fontWeight = FontWeight.Bold)

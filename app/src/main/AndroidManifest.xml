@@ -1,19 +1,96 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="true"
-        android:icon="@drawable/abd_official_logo"
-        android:roundIcon="@drawable/abd_official_logo"
+        android:icon="@drawable/abd_icon_07"
+        android:roundIcon="@drawable/abd_icon_07"
         android:label="ABD COLLECTS"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true" />
+        <activity-alias android:name=".LauncherIcon1" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_01" android:label="ABD COLLECTS">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon2" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_02" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon3" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_03" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon4" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_04" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon5" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_05" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon6" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_06" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon7" android:targetActivity=".MainActivity"
+            android:enabled="true" android:exported="true" android:icon="@drawable/abd_icon_07" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon8" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_08" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon9" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_09" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon10" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_10" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon11" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_11" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherIcon12" android:targetActivity=".MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@drawable/abd_icon_12" android:label="ABD COLLECTS">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity android:name=".InvoiceShareActivity" android:exported="true" android:label="ABD COLLECTS">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
