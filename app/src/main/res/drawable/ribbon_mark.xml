@@ -1,18 +1,11 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp" android:height="108dp" android:viewportWidth="250" android:viewportHeight="250">
-    <group android:translateX="50" android:translateY="71">
-        <path android:pathData="M75,22 L119,11 L147,73 C154,89 144,101 129,101 L105,101 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient android:startX="90" android:startY="25" android:endX="144" android:endY="105"
-                    android:startColor="#15251D" android:centerColor="#277751" android:endColor="#CAFF97" />
-            </aapt:attr>
-        </path>
-        <path android:pathData="M0,108 L68,10 Q75,0 85,0 L103,0 Q119,0 124,16 L133,40 C121,20 102,25 89,46 L57,92 Q46,108 26,108 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient android:startX="0" android:startY="0" android:endX="0" android:endY="108"
-                    android:startColor="#DFFFAE" android:centerColor="#B2F679" android:endColor="#389965" />
-            </aapt:attr>
-        </path>
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#B32022" android:pathData="M54,25a31,31 0,1 1,0,62a31,31 0,1 1,0,-62Z"/>
+    <path android:fillColor="#FAFAFA" android:pathData="M54,23a31,31 0,1 1,0,62a31,31 0,1 1,0,-62Z"/>
+    <group android:translateX="31.2" android:translateY="34.4" android:scaleX="0.38" android:scaleY="0.38">
+        <path android:fillColor="#CD211A" android:pathData="M42,10 Q60,-10 77,9 L116,68 Q124,81 107,88 L58,88 L76,58 L90,58 L60,29 L10,96 Q-6,85 6,65Z"/>
+        <path android:fillColor="#FF4439" android:pathData="M10,96 Q-6,85 6,65 L41,12 Q49,4 60,28Z"/>
+        <path android:fillColor="#FF4136" android:pathData="M17,99 L36,69 Q42,58 60,58 L91,58 Q83,58 78,66 L61,90 Q56,99 45,99Z"/>
+        <path android:fillColor="#FF5244" android:pathData="M42,10 Q60,-10 77,9 L116,68 Q124,81 107,88 L59,18 Q52,7 42,10Z"/>
     </group>
 </vector>

@@ -27,7 +27,7 @@ internal object AbdIconStudio {
     fun select(context: Context, index: Int) {
         require(index in icons.indices)
         val pm = context.packageManager
-        val components = icons.indices.map { ComponentName(context.packageName, context.packageName + ".LauncherIcon" + (it + 1)) }
+        val components = icons.indices.map { ComponentName(context.packageName, MainActivity::class.java.name.substringBeforeLast('.') + ".LauncherIcon" + (it + 1)) }
         val enable = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         val disable = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         val flags = PackageManager.DONT_KILL_APP

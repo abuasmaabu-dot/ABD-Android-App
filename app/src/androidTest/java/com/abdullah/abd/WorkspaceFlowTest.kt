@@ -23,6 +23,12 @@ class WorkspaceFlowTest {
         find("ACCESS PASS").assertExists()
         find("Continue").performScrollTo().performClick()
         find("Hi, Abdullah").assertIsDisplayed()
+        find("GALAXY").assertIsDisplayed()
+        find("Submit cash").assertExists()
+        find("Import").assertExists()
+        val pm = ui.activity.packageManager
+        val launcher = android.content.ComponentName(ui.activity.packageName, "com.abdullah.abd.LauncherIcon7")
+        check(pm.getActivityInfo(launcher,0).enabled)
         find("NET AMOUNT").performClick()
         find("COLLECTION BREAKDOWN · AED").assertExists()
         find("Shops").performClick()
