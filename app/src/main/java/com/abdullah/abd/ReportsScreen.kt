@@ -33,7 +33,7 @@ import java.util.Locale
 private data class ReportTable(val title: String, val headers: List<String>, val widths: List<Float>, val numeric: Set<Int>, val rows: List<List<String>>)
 private data class ReportContent(val title: String, val subtitle: String, val tables: List<ReportTable>, val note: String = "") {
     fun asText(): String = buildString {
-        appendLine("ABD COLLECTS")
+        appendLine("ABD ONE")
         appendLine(title)
         appendLine(subtitle)
         if (note.isNotBlank()) appendLine(note)
@@ -158,7 +158,7 @@ private fun exportTablePdf(report: ReportContent, headerColor: Int, output: Outp
     fun finish() {
         page?.let { current ->
             textStyle(false,8f)
-            current.canvas.drawText("ABD COLLECTS  |  Page $number",left,818f,p)
+            current.canvas.drawText("ABD ONE  |  Page $number",left,818f,p)
             doc.finishPage(current)
         }
         page = null
@@ -170,7 +170,7 @@ private fun exportTablePdf(report: ReportContent, headerColor: Int, output: Outp
         p.color = headerColor
         canvas().drawRect(left,25f,left+width,61f,p)
         textStyle(true,15f)
-        canvas().drawText("ABD COLLECTS",left+9f,48f,p)
+        canvas().drawText("ABD ONE",left+9f,48f,p)
         textStyle(true,12f)
         canvas().drawText(report.title,left,80f,p)
         textStyle(false,9f)
@@ -287,7 +287,7 @@ fun ColumnScope.ReportsScreen(database: AbdDatabase, theme: AppTheme) {
             val tint = Color(reportColors.getValue(template))
             Surface(Modifier.weight(1f).fillMaxWidth(),color=Color.White) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Text("ABD COLLECTS",modifier=Modifier.fillMaxWidth().background(tint).padding(10.dp),color=Color.Black,fontSize=17.sp,fontWeight=FontWeight.Bold,fontStyle=FontStyle.Normal)
+                    Text("ABD ONE",modifier=Modifier.fillMaxWidth().background(tint).padding(10.dp),color=Color.Black,fontSize=17.sp,fontWeight=FontWeight.Bold,fontStyle=FontStyle.Normal)
                     Text(current.title,color=Color.Black,fontSize=13.sp,fontWeight=FontWeight.Bold,fontStyle=FontStyle.Normal)
                     Text(current.subtitle,color=Color.DarkGray,fontSize=10.sp,fontStyle=FontStyle.Normal)
                     if(current.note.isNotBlank()) Text(current.note,color=Color.DarkGray,fontSize=10.sp,fontStyle=FontStyle.Normal)
@@ -311,7 +311,7 @@ fun ColumnScope.ReportsScreen(database: AbdDatabase, theme: AppTheme) {
                 }
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(onClick={picker.launch("ABD-"+reportNames[selected!!].replace(' ','-')+"-$today.pdf")},modifier=Modifier.weight(1f)) { Text("Save PDF") }
+                Button(onClick={picker.launch("ABD-ONE-"+reportNames[selected!!].replace(' ','-')+"-$today.pdf")},modifier=Modifier.weight(1f)) { Text("Save PDF") }
                 OutlinedButton(onClick={
                     val uri=savedUri
                     val intent=Intent(Intent.ACTION_SEND).apply {

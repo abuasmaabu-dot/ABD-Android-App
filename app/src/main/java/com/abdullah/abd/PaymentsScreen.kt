@@ -22,9 +22,9 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
+fun PaymentsScreen(database: AbdDatabase, theme: AppTheme, initialAction: String = "Payments") {
     var refresh by remember { mutableIntStateOf(0) }
-    var showCollection by remember { mutableStateOf(false) }
+    var showCollection by remember { mutableStateOf(initialAction == "Collect" && database.allShops().isNotEmpty()) }
     var showExpense by remember { mutableStateOf(false) }
     var expenseType by remember { mutableStateOf("Wi-Fi") }
     var message by remember { mutableStateOf("") }
@@ -59,7 +59,7 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme) {
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
             SummaryLine("Commission paid", summary.commissions, true)
             SummaryLine("Expenses paid", summary.expenses)
-            var expenseMenuExpanded by remember { mutableStateOf(false) }
+            var expenseMenuExpanded by remember { mutableStateOf(initialAction == "Expenses") }
             var addingCategory by remember { mutableStateOf(false) }
             var categoryName by remember { mutableStateOf("") }
             var expenseError by remember { mutableStateOf("") }

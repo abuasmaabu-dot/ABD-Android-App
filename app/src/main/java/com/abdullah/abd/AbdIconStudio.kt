@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 
 internal object AbdIconStudio {
-    val names = listOf("Ivory Ticket", "Emerald Growth", "Graphite Dial", "Amethyst Growth", "Burgundy Growth", "Pearl Connect", "Teal Growth", "POS Verified", "Calendar Check", "Retail Store", "Target Focus", "Green Motion")
-    val icons = listOf(R.drawable.abd_icon_01,R.drawable.abd_icon_02,R.drawable.abd_icon_03,R.drawable.abd_icon_04,R.drawable.abd_icon_05,R.drawable.abd_icon_06,R.drawable.abd_icon_07,R.drawable.abd_icon_08,R.drawable.abd_icon_09,R.drawable.abd_icon_10,R.drawable.abd_icon_11,R.drawable.abd_icon_12)
+    val names = listOf("Ivory Ticket", "Emerald Growth", "Graphite Dial", "Amethyst Growth", "Burgundy Growth", "Pearl Connect", "ABD ONE", "POS Verified", "Calendar Check", "Retail Store", "Target Focus", "Green Motion", "Teal Growth")
+    val icons = listOf(R.drawable.abd_icon_01,R.drawable.abd_icon_02,R.drawable.abd_icon_03,R.drawable.abd_icon_04,R.drawable.abd_icon_05,R.drawable.abd_icon_06,R.drawable.abd_one_logo,R.drawable.abd_icon_08,R.drawable.abd_icon_09,R.drawable.abd_icon_10,R.drawable.abd_icon_11,R.drawable.abd_icon_12,R.drawable.abd_icon_07)
     const val defaultIndex = 6
     private fun prefs(context: Context) = context.getSharedPreferences("abd_settings", Context.MODE_PRIVATE)
     fun selected(context: Context): Int = prefs(context).getInt("launcher_icon_index", defaultIndex).coerceIn(icons.indices)
@@ -49,13 +49,13 @@ internal fun AppIconStudio(theme: AppTheme) {
     var message by remember { mutableStateOf("") }
     Spacer(Modifier.height(20.dp))
     Text("APP ICON STUDIO", fontWeight = FontWeight.Bold)
-    Text("12 launcher icons. Independent of colour theme.", fontSize = 12.sp)
+    Text("13 launcher icons. Independent of colour theme.", fontSize = 12.sp)
     AbdIconStudio.names.indices.chunked(3).forEach { group ->
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             group.forEach { index ->
                 Card(onClick = { if (selected != index) pending = index }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = if (selected == index) theme.accent.copy(alpha = 0.18f) else theme.panel)) {
                     Column(Modifier.fillMaxWidth().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(painterResource(AbdIconStudio.icons[index]), contentDescription = AbdIconStudio.names[index], modifier = Modifier.size(58.dp))
+                        BrandImage(AbdIconStudio.icons[index], Modifier.size(58.dp))
                         Text(AbdIconStudio.names[index], fontSize = 10.sp, fontWeight = FontWeight.Medium)
                         Text(if (selected == index) "Selected" else if (index == AbdIconStudio.defaultIndex) "Default" else "Select", color = theme.accent, fontSize = 10.sp)
                     }
@@ -63,7 +63,7 @@ internal fun AppIconStudio(theme: AppTheme) {
             }
         }
     }
-    OutlinedButton(onClick = { pending = AbdIconStudio.defaultIndex }, modifier = Modifier.fillMaxWidth()) { Text("Restore Teal Growth") }
+    OutlinedButton(onClick = { pending = AbdIconStudio.defaultIndex }, modifier = Modifier.fillMaxWidth()) { Text("Restore ABD ONE") }
     if (message.isNotBlank()) Text(message, fontSize = 12.sp)
     pending?.let { index ->
         AlertDialog(onDismissRequest = { pending = null }, title = { Text("Change app icon?") }, text = { Text("Use ${AbdIconStudio.names[index]}? Your records will not change. The launcher may take a moment to refresh or the app may close.") }, confirmButton = {

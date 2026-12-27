@@ -57,9 +57,9 @@ internal fun AbdOpeningArtwork(style: Int, background: Color, modifier: Modifier
         val logo = (maxWidth*.46f).coerceAtMost(176.dp)
         val titleSize = if(maxWidth < 180.dp) 12.sp else 24.sp
         Column(Modifier.fillMaxWidth().padding(12.dp).graphicsLayer { this.alpha = alpha.value; scaleX=scale.value; scaleY=scale.value }, horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(if(maxWidth<180.dp) 5.dp else 16.dp)) {
-            if(index in listOf(2,4,8)) Text("ABD COLLECTS",color=Color.White,fontSize=titleSize,fontWeight=FontWeight.Bold,letterSpacing=1.sp,textAlign=TextAlign.Center)
-            Image(painterResource(AbdIconStudio.logoResource(context)),contentDescription="ABD COLLECTS",modifier=Modifier.size(logo).clip(RoundedCornerShape(18.dp)),contentScale=ContentScale.Fit)
-            if(index !in listOf(2,4,8)) Text("ABD COLLECTS",color=Color.White,fontSize=titleSize,fontWeight=FontWeight.Bold,letterSpacing=1.sp,textAlign=TextAlign.Center)
+            if(index in listOf(2,4,8)) Text("ABD ONE",color=Color.White,fontSize=titleSize,fontWeight=FontWeight.Bold,letterSpacing=1.sp,textAlign=TextAlign.Center)
+            BrandImage(AbdIconStudio.logoResource(context), Modifier.size(logo))
+            if(index !in listOf(2,4,8)) Text("ABD ONE",color=Color.White,fontSize=titleSize,fontWeight=FontWeight.Bold,letterSpacing=1.sp,textAlign=TextAlign.Center)
             Box(Modifier.width(if(titleSize == 12.sp) 24.dp else 48.dp).height(3.dp).background(accent,RoundedCornerShape(2.dp)))
         }
     }

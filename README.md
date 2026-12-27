@@ -1,2 +1,2 @@
-# ABD-Android-App
+# ABD ONE
 ABD Android Shop Collection Management App

@@ -28,7 +28,7 @@ class InvoiceShareActivity : Activity() {
         }
         val status = TextView(this).apply {
             textSize = 18f
-            text = "ABD COLLECTS\nPDF sharing test\nChecking received files..."
+            text = "ABD ONE\nPDF sharing test\nChecking received files..."
         }
         layout.addView(status)
         layout.addView(Button(this).apply {
@@ -49,7 +49,7 @@ class InvoiceShareActivity : Activity() {
                 "File ${index+1}: " + if (valid) "PDF readable" else "Cannot verify PDF"
             }
             runOnUiThread {
-                status.text = "ABD COLLECTS\nPDF sharing test\nReceived: ${uris.size}\n\n" +
+                status.text = "ABD ONE\nPDF sharing test\nReceived: ${uris.size}\n\n" +
                     results.joinToString("\n") + "\n\nTest only. No files saved or financial records changed."
             }
         }.start()
