@@ -38,17 +38,17 @@ jobs:
       - name: Enable hardware acceleration for the runner
         if: github.ref == 'refs/heads/abd-one' || github.ref == 'refs/heads/abd-one-galaxy'
         run: sudo chown "$USER" /dev/kvm
-      - name: Test the welcome and workspace flow on Android 35
+      - name: Test the welcome and workspace flow on Android 30
         if: github.ref == 'refs/heads/abd-one' || github.ref == 'refs/heads/abd-one-galaxy'
         timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          api-level: 35
+          api-level: 30
           arch: x86_64
-          target: default
+          target: google_apis
           ram-size: 2048M
           cores: 2
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -skin 720x1440
+          emulator-options: -no-window -gpu off -noaudio -no-boot-anim -no-snapshot -camera-back none -skin 720x1440
           disable-animations: true
           script: |
             adb shell wm density 300
