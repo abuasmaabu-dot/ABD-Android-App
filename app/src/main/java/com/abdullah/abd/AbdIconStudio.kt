@@ -48,7 +48,7 @@ internal fun AppIconStudio(theme: AppTheme) {
     var pending by remember { mutableStateOf<Int?>(null) }
     var message by remember { mutableStateOf("") }
     Spacer(Modifier.height(20.dp))
-    Text("APP ICON STUDIO", fontWeight = FontWeight.Bold)
+    OneHeading("APP ICON STUDIO")
     Text("13 launcher icons. Independent of colour theme.", fontSize = 12.sp)
     AbdIconStudio.names.indices.chunked(3).forEach { group ->
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -66,7 +66,7 @@ internal fun AppIconStudio(theme: AppTheme) {
     OutlinedButton(onClick = { pending = AbdIconStudio.defaultIndex }, modifier = Modifier.fillMaxWidth()) { Text("Restore ABD ONE") }
     if (message.isNotBlank()) Text(message, fontSize = 12.sp)
     pending?.let { index ->
-        AlertDialog(onDismissRequest = { pending = null }, title = { Text("Change app icon?") }, text = { Text("Use ${AbdIconStudio.names[index]}? Your records will not change. The launcher may take a moment to refresh or the app may close.") }, confirmButton = {
+        AlertDialog(onDismissRequest = { pending = null }, title = { OneHeading("Change app icon?") }, text = { Text("Use ${AbdIconStudio.names[index]}? Your records will not change. The launcher may take a moment to refresh or the app may close.") }, confirmButton = {
             TextButton(onClick = {
                 try { AbdIconStudio.select(context, index); selected = index; message = "Icon selected. Check your launcher." }
                 catch (e: Exception) { message = e.message ?: "Icon change failed" }

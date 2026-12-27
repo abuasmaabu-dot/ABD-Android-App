@@ -116,7 +116,7 @@ internal fun OneDashboard(db: AbdDatabase, theme: AppTheme, compact: Boolean, go
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(greeting, color = muted, fontSize = 13.sp, lineHeight = 17.sp)
-            Text("ABDULLAH", fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 21.sp)
+            OneHeading("ABDULLAH", fontSize = 17.sp, lineHeight = 21.sp)
         }
         IconButton(onClick = { weekDialog = true }, modifier = Modifier.background(theme.panel, CircleShape)) {
             Icon(Icons.Outlined.CalendarMonth, "Weekly overview")
@@ -162,7 +162,7 @@ internal fun OneDashboard(db: AbdDatabase, theme: AppTheme, compact: Boolean, go
         color = Color.Black, shape = RoundedCornerShape(20.dp), shadowElevation = 5.dp) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 13.dp)) {
-                Text("ABD ONE", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                OneHeading("ABD ONE", color = Color.White, fontSize = 16.sp)
                 Spacer(Modifier.height(8.dp))
                 Text("Net amount", color = Color(0xFFCACBD0), fontSize = 14.sp, lineHeight = 18.sp)
                 Text("AED " + amount(today.netCollection), color = Color.White, fontSize = 22.sp,
@@ -215,7 +215,7 @@ internal fun OneDashboard(db: AbdDatabase, theme: AppTheme, compact: Boolean, go
     }
     Spacer(Modifier.height(4.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Today’s overview", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 19.sp)
+        OneHeading("Today’s overview", Modifier.weight(1f), fontSize = 19.sp)
         Text("AED", color = muted, fontSize = 13.sp)
     }
     Spacer(Modifier.height(8.dp))
@@ -245,7 +245,7 @@ internal fun OneDashboard(db: AbdDatabase, theme: AppTheme, compact: Boolean, go
             "Stay focused on what matters.", "Discipline delivers results.", "Make today count.", "Progress begins with action.")
         Text(quotes[day.dayOfYear % quotes.size], Modifier.padding(vertical = 12.dp), color = muted, fontSize = 12.sp)
     }
-    if (weekDialog) AlertDialog(onDismissRequest = { weekDialog = false }, title = { Text("Weekly overview") },
+    if (weekDialog) AlertDialog(onDismissRequest = { weekDialog = false }, title = { OneHeading("Weekly overview") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(week?.let { "Week of $it · " + if (closed) "Closed" else "Open" } ?: "No active week")
@@ -255,7 +255,7 @@ internal fun OneDashboard(db: AbdDatabase, theme: AppTheme, compact: Boolean, go
             }
         }, confirmButton = { TextButton(onClick = { go("Reports") }) { Text("Reports") } },
         dismissButton = { TextButton(onClick = { weekDialog = false }) { Text("Close") } })
-    if (alerts) AlertDialog(onDismissRequest = { alerts = false }, title = { Text("Pending items") },
+    if (alerts) AlertDialog(onDismissRequest = { alerts = false }, title = { OneHeading("Pending items") },
         text = { Text("Pending POS records: $pendingCount\nOutstanding shortage: AED " + amount(outstanding)) },
         confirmButton = { TextButton(onClick = { go("Pending") }) { Text("Pending shops") } },
         dismissButton = { TextButton(onClick = { go("Cash Submit") }) { Text("Cash submit") } })

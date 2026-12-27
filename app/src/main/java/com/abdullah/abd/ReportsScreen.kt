@@ -260,12 +260,12 @@ fun ColumnScope.ReportsScreen(database: AbdDatabase, theme: AppTheme) {
         } catch (e: Exception) { message = e.message ?: "PDF export failed" }
     }
     Spacer(Modifier.height(10.dp))
-    Text("Reports Center",fontSize=23.sp,fontWeight=FontWeight.Bold)
+    OneHeading("Reports Center",fontSize=23.sp)
     if(selected == null) {
         Text("Select a report • A4 printable tables",fontSize=12.sp,color=theme.accent)
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(vertical=8.dp)) {
             items(reportNames.indices.toList()) { index ->
-                if(index in listOf(0,3,7,8)) Text(when(index){0->"DAILY";3->"WEEKLY";7->"MONTHLY";else->"BONUS"},fontSize=11.sp,fontWeight=FontWeight.Bold,color=theme.accent,modifier=Modifier.padding(top=7.dp))
+                if(index in listOf(0,3,7,8)) OneHeading(when(index){0->"DAILY";3->"WEEKLY";7->"MONTHLY";else->"BONUS"},fontSize=11.sp,color=theme.accent,modifier=Modifier.padding(top=7.dp))
                 Button(onClick={
                     try { report=makeReport(database,index,today,week); selected=index; savedUri=null; message="" }
                     catch(e:Exception){message=e.message ?: "Report failed"}

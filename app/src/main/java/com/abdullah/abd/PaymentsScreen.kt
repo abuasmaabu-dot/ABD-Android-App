@@ -36,13 +36,13 @@ fun PaymentsScreen(database: AbdDatabase, theme: AppTheme, initialAction: String
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
     Spacer(Modifier.height(12.dp))
-    Text("Payments", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+    OneHeading("Payments", fontSize = 23.sp)
     Text("Collections, expenses & commissions", color = androidx.compose.ui.graphics.Color.Gray, fontSize = 13.sp)
     Spacer(Modifier.height(10.dp))
 
     Card(colors = CardDefaults.cardColors(containerColor = theme.panel), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(12.dp)) {
-            Text("TODAY'S OVERVIEW", fontWeight = FontWeight.Bold, color = theme.accent, fontSize = 11.sp, letterSpacing = 1.6.sp)
+            OneHeading("TODAY'S OVERVIEW", color = theme.accent, fontSize = 11.sp)
             Spacer(Modifier.height(7.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -183,7 +183,7 @@ private fun CollectionDialog(
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Record collection") },
+        title = { OneHeading("Record collection") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box {
@@ -236,7 +236,7 @@ private fun ExpenseDialog(
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Record expense") },
+        title = { OneHeading("Record expense") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box {
@@ -292,7 +292,7 @@ private fun BonusPaymentPanel(database: AbdDatabase, shops: List<ShopRecord>, th
     )
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
         Column(Modifier.padding(14.dp)) {
-            Text("Bonus commission", fontWeight = FontWeight.Bold)
+            OneHeading("Bonus commission")
             OutlinedButton(onClick = { mode = "Regular" }, modifier = Modifier.fillMaxWidth()) { Text("Regular bonus commission") }
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("Special Target Bonus", modifier = Modifier.weight(1f), fontSize = 13.sp)
@@ -313,7 +313,7 @@ private fun BonusPaymentPanel(database: AbdDatabase, shops: List<ShopRecord>, th
         val rate = if (special) percent.toDoubleOrNull() else group?.third
         val total = sales.toDoubleOrNull()
         val calculated = if (total != null && rate != null && total.isFinite() && rate.isFinite() && total > 0 && rate > 0 && rate <= 100) kotlin.math.round(total * rate) / 100.0 else 0.0
-        AlertDialog(onDismissRequest = { mode = null }, title = { Text("$kind bonus commission") }, text = {
+        AlertDialog(onDismissRequest = { mode = null }, title = { OneHeading("$kind bonus commission") }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -357,7 +357,7 @@ private fun MonthlyWifiPanel(database: AbdDatabase, shops: List<ShopRecord>, the
     val date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dubai"))
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
         Column(Modifier.padding(14.dp)) {
-            Text("Monthly WiFi", fontWeight = FontWeight.Bold)
+            OneHeading("Monthly WiFi")
             Text(if (date.dayOfMonth in 18..24) "Payment window open" else "Payment window: 18th–24th", fontSize = 12.sp)
             OutlinedButton(onClick = { show = true }, modifier = Modifier.fillMaxWidth()) { Text("Manage allowances / Pay") }
             if (message.isNotBlank()) Text(message, fontSize = 12.sp, color = theme.accent)
@@ -370,7 +370,7 @@ private fun MonthlyWifiPanel(database: AbdDatabase, shops: List<ShopRecord>, the
         var error by remember { mutableStateOf("") }
         var primary by remember { mutableStateOf("") }
         val total = selected.sumOf { allowances[it]?.toDoubleOrNull()?.takeIf { n -> n.isFinite() && n > 0 } ?: 0.0 }
-        AlertDialog(onDismissRequest = { show = false }, title = { Text("Monthly WiFi allowances") }, text = {
+        AlertDialog(onDismissRequest = { show = false }, title = { OneHeading("Monthly WiFi allowances") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(query, { query = it }, label = { Text("Search shop / POS") }, singleLine = true)
                 LazyColumn(Modifier.heightIn(max = 220.dp)) {

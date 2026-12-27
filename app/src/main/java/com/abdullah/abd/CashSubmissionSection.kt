@@ -45,7 +45,7 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("CASH RECONCILIATION", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            OneHeading("CASH RECONCILIATION", color = theme.accent, fontSize = 12.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submission date"); Text(date, fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Total Amount", fontSize = 14.sp, fontWeight = FontWeight.Bold); Text(String.format(Locale.US, "AED %,.2f", expected), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Submitted Amount", fontSize = 14.sp, fontWeight = FontWeight.Bold); Text(String.format(Locale.US, "AED %,.2f", cashTotal), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
@@ -65,7 +65,7 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
             Text("Outstanding before settlement: " + String.format(Locale.US, "AED %,.2f", previousTotal + shortage.coerceAtLeast(0.0)), fontSize = 12.sp)
             if (expected > 0) LinearProgressIndicator(progress = { (cashTotal / expected).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = theme.accent)
             if (saved) Text("Today's submission is already saved.", color = theme.accent)
-            Text(if (saved) "SAVED DENOMINATIONS" else "COUNT YOUR CASH", fontWeight = FontWeight.Bold, color = theme.accent)
+            OneHeading(if (saved) "SAVED DENOMINATIONS" else "COUNT YOUR CASH", color = theme.accent)
             Text("Enter note counts. Cash total calculates automatically.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("NOTE", Modifier.weight(0.8f), fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -103,7 +103,7 @@ fun CashSubmissionSection(database: AbdDatabase, theme: AppTheme, onMessage: (St
             }
             Button(onClick = { review = true }, modifier = Modifier.fillMaxWidth(), enabled = !saved && noteTotal > 0 && expected.isFinite() && expected >= 0) { Text("Review submission") }
             if (message.isNotBlank()) Text(message, fontSize = 12.sp, color = theme.accent)
-            if (review) AlertDialog(onDismissRequest = { review = false }, title = { Text("Confirm cash submission") }, text = {
+            if (review) AlertDialog(onDismissRequest = { review = false }, title = { OneHeading("Confirm cash submission") }, text = {
                 Column {
                     Text("Expected: " + String.format(Locale.US, "AED %,.2f", expected))
                     Text("Counted: " + String.format(Locale.US, "AED %,.2f", cashTotal))

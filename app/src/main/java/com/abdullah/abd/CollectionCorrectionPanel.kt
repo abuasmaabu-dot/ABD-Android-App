@@ -19,7 +19,7 @@ internal fun CollectionCorrectionPanel(database: AbdDatabase, theme: AppTheme) {
     var reason by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     fun amount(value:Double) = String.format(Locale.US,"AED %,.2f",value)
-    Text("Correct an incorrect collection",fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=10.dp))
+    OneHeading("Correct an incorrect collection",modifier=Modifier.padding(top=10.dp))
     Text("Only today's entries in an open week, before cash submission, without same-day shop commission. Corrections preserve the original entry and add an audited reversal.",fontSize=12.sp)
     if(rows.isEmpty()) Text("No eligible entries.",modifier=Modifier.padding(vertical=12.dp),fontSize=13.sp)
     rows.forEach { row ->
@@ -35,7 +35,7 @@ internal fun CollectionCorrectionPanel(database: AbdDatabase, theme: AppTheme) {
     }
     if(message.isNotBlank()) Text(message,fontSize=12.sp,color=theme.accent)
     selected?.let { row ->
-        AlertDialog(onDismissRequest={selected=null},title={Text("Reverse this entry?")},text={
+        AlertDialog(onDismissRequest={selected=null},title={OneHeading("Reverse this entry?")},text={
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("POS "+row.pos+" • "+row.shop)
                 Text("Original: "+amount(row.amount))

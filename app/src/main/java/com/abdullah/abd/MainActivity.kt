@@ -89,9 +89,16 @@ class MainActivity : ComponentActivity() {
             val openingEnabled = remember { prefs.getBoolean("opening_enabled", true) }
             var opening by remember { mutableStateOf(openingEnabled) }
             LaunchedEffect(Unit) { if (openingEnabled) kotlinx.coroutines.delay(1200); opening = false }
-            if (opening) {
-                AbdOpeningArtwork(openingStyle, openingColors[openingStyle], Modifier.fillMaxSize())
-            } else AbdApp()
+            val headings = remember { HeadingFontStore(applicationContext) }
+            LaunchedEffect(headings) { headings.load() }
+            CompositionLocalProvider(
+                LocalHeadingStore provides headings,
+                LocalHeadingFamily provides headings.custom
+            ) {
+                if (opening) {
+                    AbdOpeningArtwork(openingStyle, openingColors[openingStyle], Modifier.fillMaxSize())
+                } else AbdApp()
+            }
         }
     }
 }
@@ -168,7 +175,7 @@ private fun AbdApp() {
                     "Payments", "Collect", "Expenses" -> key(selectedTab) { PaymentsScreen(database, theme, selectedTab) }
                     "Cash Submit" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         Spacer(Modifier.height(12.dp))
-                        Text("Cash Submit", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        OneHeading("Cash Submit", fontSize = 23.sp)
                         CashSubmissionSection(database, theme) { }
                     }
                     "Reports" -> {
@@ -202,7 +209,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BrandImage(AbdIconStudio.logoResource(LocalContext.current), Modifier.size(44.dp))
         Column(Modifier.weight(1f)) {
-            Text("ABD ONE", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal, letterSpacing = 0.5.sp)
+            OneHeading("ABD ONE", fontSize = 20.sp)
             Text(date.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", Locale.US)), fontSize = 11.sp, color = theme.accent)
         }
         Surface(shape = RoundedCornerShape(10.dp), color = theme.panel) {
@@ -215,7 +222,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     }
     Spacer(Modifier.height(gap))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("COLLECTION OVERVIEW", Modifier.weight(1f), fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = theme.accent)
+        OneHeading("COLLECTION OVERVIEW", Modifier.weight(1f), fontSize = 11.sp, color = theme.accent)
         Text(if (database.isActiveWeekClosed()) "CLOSED" else if (database.activeWeek() == null) "NO WEEK" else "OPEN", fontSize = 10.sp, color = theme.accent)
     }
     Spacer(Modifier.height(8.dp))
@@ -234,7 +241,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
         Row(Modifier.height(IntrinsicSize.Min)) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(theme.accent))
             Column(Modifier.weight(1f).padding(if (compact) 14.dp else 20.dp)) {
-                Text(if (showToday) "NET CASH TODAY" else "WEEKLY COLLECTION", color = theme.accent, fontSize = 11.sp, letterSpacing = 1.1.sp)
+                OneHeading(if (showToday) "NET CASH TODAY" else "WEEKLY COLLECTION", color = theme.accent, fontSize = 11.sp)
                 Spacer(Modifier.height(5.dp))
                 Text(money(if (showToday) today.netCollection else collected), fontSize = if (compact) 30.sp else 34.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
                 Spacer(Modifier.height(5.dp))
@@ -258,7 +265,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     }
     Spacer(Modifier.height(gap))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("WEEKLY RECOVERY", Modifier.weight(1f), color = theme.accent, fontSize = 10.sp, letterSpacing = 1.sp)
+        OneHeading("WEEKLY RECOVERY", Modifier.weight(1f), color = theme.accent, fontSize = 10.sp)
         Text("${(progress * 100).roundToInt()}%", fontWeight = FontWeight.Bold, fontSize = 12.sp)
     }
     Spacer(Modifier.height(5.dp))
@@ -267,7 +274,7 @@ private fun HomeScreen(theme: AppTheme, compact: Boolean, onNavigate: (String) -
     Button(onClick = { onNavigate("Shops") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
         Icon(Icons.Default.AddCard, null)
         Spacer(Modifier.width(8.dp))
-        Text("START COLLECTION", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        OneHeading("START COLLECTION", fontSize = 13.sp)
         Spacer(Modifier.weight(1f))
         Icon(Icons.Default.ChevronRight, null)
     }
@@ -343,7 +350,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme, pendingOnly: Boo
     Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Shops", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            OneHeading("Shops", fontSize = 23.sp)
             Text("${shops.size} shops in this view", color = Color.Gray, fontSize = 12.sp)
         }
         Button(onClick = { showAdd = true }, colors = ButtonDefaults.buttonColors(containerColor = theme.accent)) {
@@ -377,7 +384,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme, pendingOnly: Boo
         var area by remember(target) { mutableStateOf("") }
         val selected = remember(target) { mutableStateListOf<String>() }
         val candidates = remember(search, refresh, target) { database.searchShops(search).filter { it.collectionDay.isBlank() } }
-        AlertDialog(onDismissRequest = { assignDay = null }, title = { Text("Select shops for $target") }, text = {
+        AlertDialog(onDismissRequest = { assignDay = null }, title = { OneHeading("Select shops for $target") }, text = {
             Column {
                 OutlinedTextField(search, { search = it }, label = { Text("Search shop or POS") }, singleLine = true)
                 OutlinedTextField(area, { area = it }, label = { Text("Area name for selected shops") }, singleLine = true)
@@ -490,7 +497,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme, pendingOnly: Boo
         }
     }
     if (importRows.isNotEmpty()) {
-        AlertDialog(onDismissRequest = { importRows = emptyList() }, title = { Text("Confirm weekly import") }, text = {
+        AlertDialog(onDismissRequest = { importRows = emptyList() }, title = { OneHeading("Confirm weekly import") }, text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(importWeek, { importWeek = it }, label = { Text("Friday date (YYYY-MM-DD)") }, singleLine = true)
                 Text("Shops: ${importRows.size}")
@@ -511,7 +518,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme, pendingOnly: Boo
     editArea?.let { shop ->
         var area by remember(shop.posId) { mutableStateOf(shop.area) }
         var day by remember(shop.posId) { mutableStateOf(shop.collectionDay.ifBlank { "Friday" }) }
-        AlertDialog(onDismissRequest = { editArea = null }, title = { Text("Assign collection area") }, text = {
+        AlertDialog(onDismissRequest = { editArea = null }, title = { OneHeading("Assign collection area") }, text = {
             Column {
                 OutlinedTextField(area, { area = it }, label = { Text("Area name") }, singleLine = true)
                 listOf("Friday", "Saturday", "Sunday").forEach { option ->
@@ -544,7 +551,7 @@ private fun AddShopDialog(theme: AppTheme, onDismiss: () -> Unit, onSave: (Strin
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add shop") },
+        title = { OneHeading("Add shop") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(posId, { posId = it }, label = { Text("POS ID") }, singleLine = true)
@@ -606,7 +613,7 @@ private fun ActionTile(title: String, subtitle: String, icon: ImageVector, theme
 @Composable
 private fun SimpleScreen(title: String, description: String) {
     Spacer(Modifier.height(26.dp))
-    Text(title, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+    OneHeading(title, fontSize = 25.sp)
     Spacer(Modifier.height(8.dp))
     Text(description, color = Color.Gray)
 }
@@ -687,7 +694,7 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
     var section by remember { mutableStateOf<String?>(null) }
     var reportTemplate by remember { mutableStateOf(prefs.getString("report_template","Classic Blue") ?: "Classic Blue") }
     Spacer(Modifier.height(12.dp))
-    Text("Settings", fontSize = 25.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
+    OneHeading("Settings", fontSize = 25.sp)
     Text("Personalisation and business tools", fontSize = 12.sp, color = theme.accent)
     Spacer(Modifier.height(10.dp))
     if (section == null) {
@@ -695,14 +702,14 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BrandImage(AbdIconStudio.logoResource(LocalContext.current), Modifier.size(54.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("ABD ONE", fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
+                    OneHeading("ABD ONE")
                     Text(themes[selected].name, fontSize = 12.sp, color = theme.accent)
                     Text(database.activeWeek()?.let { "Active week: $it" } ?: "No active week", fontSize = 11.sp)
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("PERSONALISATION", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = theme.accent, letterSpacing = 1.sp)
+        OneHeading("PERSONALISATION", fontSize = 11.sp, color = theme.accent)
         val sections = listOf(
             Triple("Colour themes", themes[selected].name, Icons.Default.Palette),
             Triple("App Icon Studio", "13 launcher designs", Icons.Default.Apps),
@@ -716,7 +723,7 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
             SettingsMenuRow(item.first,item.second,item.third,theme) { section = item.first }
         }
         Spacer(Modifier.height(12.dp))
-        Text("BUSINESS & DATA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = theme.accent, letterSpacing = 1.sp)
+        OneHeading("BUSINESS & DATA", fontSize = 11.sp, color = theme.accent)
         SettingsMenuRow("Shop areas and days","Manage collection assignments",Icons.Default.Store,theme) { navigate("Shops") }
         SettingsMenuRow("Import Center","Excel and verified PDF invoices",Icons.Default.Description,theme) { navigate("Import Center") }
         SettingsMenuRow("Payments & expenses","Bonus, Wi-Fi and expense categories",Icons.Default.Payments,theme) { navigate("Payments") }
@@ -728,7 +735,7 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
         Spacer(Modifier.height(14.dp))
     } else {
         TextButton(onClick = { section = null }) { Text("‹  All settings") }
-        Text(section.orEmpty(), fontSize = 19.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal)
+        OneHeading(section.orEmpty(), fontSize = 19.sp)
         when (section) {
             "App Icon Studio" -> { AppIconStudio(theme) }
             "General appearance" -> {
@@ -741,7 +748,7 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
             }
             "Opening animation" -> {
     Spacer(Modifier.height(20.dp))
-    Text("OPENING SCREEN", fontWeight = FontWeight.Bold)
+    OneHeading("OPENING SCREEN")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Show opening screen", modifier = Modifier.weight(1f))
         Switch(checked = openingEnabled, onCheckedChange = { openingEnabled = it; prefs.edit().putBoolean("opening_enabled", it).apply() })
@@ -764,25 +771,26 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
     OutlinedButton(onClick = { previewOpening = true }, modifier = Modifier.fillMaxWidth()) { Text("Preview opening animation") }
     if (previewOpening) {
         val previewStyle = if (openingShuffle) java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Dubai")).hour % openingColors.size else openingStyle
-        AlertDialog(onDismissRequest = { previewOpening = false }, title = { Text(openingStyleNames[previewStyle]) }, text = {
+        AlertDialog(onDismissRequest = { previewOpening = false }, title = { OneHeading(openingStyleNames[previewStyle]) }, text = {
             AbdOpeningArtwork(previewStyle, openingColors[previewStyle], Modifier.fillMaxWidth().height(340.dp))
         }, confirmButton = { TextButton(onClick = { previewOpening = false }) { Text("Done") } })
     }
 
             }
             "Typography" -> {
+    HeadingFontPicker()
     Spacer(Modifier.height(16.dp))
-    Text("FONT SIZE: $fontPercent%", fontWeight = FontWeight.Bold)
+    OneHeading("FONT SIZE: $fontPercent%")
     Slider(value = fontPercent.toFloat(), onValueChange = { onFontPercent(it.roundToInt()) }, valueRange = 85f..120f, steps = 34)
     TextButton(onClick = { onFontPercent(100) }) { Text("Reset to 100%") }
-    Text("FONT STYLE", fontWeight = FontWeight.Bold)
+    OneHeading("FONT STYLE")
     listOf("Regular", "Bold", "Italic", "Bold Italic").forEachIndexed { index, label ->
         Row(Modifier.fillMaxWidth().clickable { onTypeStyle(index) }, verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = typeStyle == index, onClick = { onTypeStyle(index) })
             Text(label, fontWeight = if (index % 2 == 1) FontWeight.Bold else FontWeight.Normal, fontStyle = if (index >= 2) FontStyle.Italic else FontStyle.Normal)
         }
     }
-    Text("FONT FAMILY", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    OneHeading("FONT FAMILY", fontSize = 12.sp)
     Spacer(Modifier.height(9.dp))
     val fontNames = listOf("Nunito", "Alegreya", "System Default", "Poppins", "Montserrat", "Inter", "Roboto", "Outfit", "Manrope", "Plus Jakarta Sans", "DM Sans", "Urbanist", "Sora", "Rubik", "Exo 2", "Rajdhani", "Barlow", "Oswald", "Lato", "Space Grotesk", "Lexend")
     fontNames.forEachIndexed { index, fontName ->
@@ -797,14 +805,14 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
             }
             "Dashboard" -> {
     Spacer(Modifier.height(22.dp))
-    Text("DASHBOARD LAYOUT", fontWeight = FontWeight.Bold)
+    OneHeading("DASHBOARD LAYOUT")
     listOf("Premium Balanced", "Compact Manager").forEachIndexed { index, name ->
         Row(Modifier.fillMaxWidth().clickable { onCompactDashboard(index == 1) }, verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = compactDashboard == (index == 1), onClick = { onCompactDashboard(index == 1) })
             Text(name)
         }
     }
-    Text("DASHBOARD BACKGROUND", fontWeight = FontWeight.Bold)
+    OneHeading("DASHBOARD BACKGROUND")
     Text("Intensity: $intensity%")
     Slider(value = intensity.toFloat(), onValueChange = { onIntensity(it.roundToInt()) }, valueRange = 0f..100f)
     graphicNames.forEachIndexed { index, name ->
@@ -819,7 +827,7 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
             }
             "Colour themes" -> {
     Spacer(Modifier.height(20.dp))
-    Text("COLOUR THEMES", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    OneHeading("COLOUR THEMES", fontSize = 12.sp)
     Text("Choose your app interface theme", color = Color.Gray, fontSize = 12.sp)
     Spacer(Modifier.height(12.dp))
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -917,7 +925,7 @@ private fun WeeklyClosingPanel(database: AbdDatabase, theme: AppTheme, onChanged
     var message by remember { mutableStateOf("") }
     Card(Modifier.fillMaxWidth().padding(top = 12.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
         Column(Modifier.padding(14.dp)) {
-            Text("WEEKLY CLOSING", fontWeight = FontWeight.Bold)
+            OneHeading("WEEKLY CLOSING")
             Text(week?.let { "$it to ${java.time.LocalDate.parse(it).plusDays(6)}" } ?: "Import weekly Excel to start")
             Text(if (week == null) "No active week" else if (closed) "Closed" else "Open")
             if (week != null) Button(onClick = { if (closed) showReopen = true else showReview = true }) { Text(if (closed) "Reopen week" else "Review and close week") }
@@ -927,7 +935,7 @@ private fun WeeklyClosingPanel(database: AbdDatabase, theme: AppTheme, onChanged
     if (showReview) {
         val checks = listOf("Friday collections reviewed", "Saturday collections reviewed", "Sunday collections reviewed", "Monday pending collections reviewed", "Bonus commission and expenses checked", "Cash submissions and denominations checked", "Pending shop reasons and remarks reviewed", "Outstanding cash shortages reviewed", "Weekly reports reviewed", "Backup saved")
         val checked = remember { mutableStateListOf<Boolean>().apply { repeat(checks.size) { add(false) } } }
-        AlertDialog(onDismissRequest = { showReview = false }, title = { Text("Weekly review checklist") }, text = {
+        AlertDialog(onDismissRequest = { showReview = false }, title = { OneHeading("Weekly review checklist") }, text = {
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
                 Text("Confirm each item manually. This checklist does not automatically verify your records.", fontSize = 12.sp)
                 checks.forEachIndexed { index, label ->
@@ -943,7 +951,7 @@ private fun WeeklyClosingPanel(database: AbdDatabase, theme: AppTheme, onChanged
             showReview = false
         }) { Text("Confirm closing") } }, dismissButton = { TextButton(onClick = { showReview = false }) { Text("Cancel") } })
     }
-    if (showReopen) AlertDialog(onDismissRequest = { showReopen = false }, title = { Text("Reopen accounting week?") }, text = { Text("Existing records will be preserved. Review and close the week again after corrections.") }, confirmButton = {
+    if (showReopen) AlertDialog(onDismissRequest = { showReopen = false }, title = { OneHeading("Reopen accounting week?") }, text = { Text("Existing records will be preserved. Review and close the week again after corrections.") }, confirmButton = {
         TextButton(onClick = {
             try { database.reopenActiveWeek(); revision++; onChanged(); message = "Week reopened" }
             catch (e: Exception) { message = e.message ?: "Unable to reopen" }
@@ -965,7 +973,7 @@ internal fun ShortagePanel(database: AbdDatabase, theme: AppTheme, onSettled: ()
     var message by remember { mutableStateOf("") }
     Card(Modifier.fillMaxWidth().padding(top = 12.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
         Column(Modifier.padding(14.dp)) {
-            Text("CASH SHORTAGES", fontWeight = FontWeight.Bold)
+            OneHeading("CASH SHORTAGES")
             Text("Today: ${money(shortages.filter { it.date == today }.sumOf { it.remaining })}")
             Text("Current week: ${money(shortages.filter { it.date in week..end }.sumOf { it.remaining })}")
             Text("Previous weeks: ${money(shortages.filter { it.date < week }.sumOf { it.remaining })}")
@@ -988,7 +996,7 @@ internal fun ShortagePanel(database: AbdDatabase, theme: AppTheme, onSettled: ()
         val eligible = cash.filter { it.date >= shortage.date && it.id != shortage.submissionId }
         var cashId by remember(shortage.submissionId) { mutableStateOf<Long?>(null) }
         var amount by remember(shortage.submissionId) { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { selected = null }, title = { Text("Settle cash shortage") }, text = {
+        AlertDialog(onDismissRequest = { selected = null }, title = { OneHeading("Settle cash shortage") }, text = {
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
                 Text("Outstanding: ${money(shortage.remaining)}")
                 if (eligible.isEmpty()) Text("No extra submitted cash available. Record actual cash submission first.")
@@ -1028,7 +1036,7 @@ private fun ColumnScope.WorkDoneScreen(database: AbdDatabase, theme: AppTheme) {
     }
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Work Done", fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        OneHeading("Work Done", fontSize = 23.sp, modifier = Modifier.weight(1f))
         Button(onClick = { add = true }) { Text("+ New") }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1066,7 +1074,7 @@ private fun ColumnScope.WorkDoneScreen(database: AbdDatabase, theme: AppTheme) {
         var request by remember { mutableStateOf("") }
         var dialogError by remember { mutableStateOf("") }
         val candidates = remember(query) { database.searchShops(query) }
-        AlertDialog(onDismissRequest = { add = false }, title = { Text("New shop request") }, text = {
+        AlertDialog(onDismissRequest = { add = false }, title = { OneHeading("New shop request") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(query, { query = it; selected = null }, label = { Text("Search shop / POS") }, singleLine = true)
                 if (selected == null) LazyColumn(Modifier.heightIn(max = 180.dp)) {
@@ -1200,7 +1208,7 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.height(12.dp))
-        Text("Import Center", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        OneHeading("Import Center", fontSize = 24.sp)
         Text("Review documents before updating records", fontSize = 12.sp)
         Text("Saved invoices this week: $savedCount", fontSize = 12.sp)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
@@ -1220,7 +1228,7 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
         if (invoices.isNotEmpty()) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("INVOICE REVIEW", fontWeight = FontWeight.Bold)
+                    OneHeading("INVOICE REVIEW")
                     Text("Statements: ${invoices.size}")
                     Text("Total sales: " + money(invoices.sumOf { it.first.sales.toDouble() }))
                     Text("Statement commission: " + money(invoices.sumOf { it.first.commission.toDouble() }))
@@ -1254,7 +1262,7 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
     }
     if (confirmInvoices) AlertDialog(
         onDismissRequest = { confirmInvoices = false },
-        title = { Text("Save verified invoices?") },
+        title = { OneHeading("Save verified invoices?") },
         text = { Text("Save ${eligible.size} matching statements for the active week. Unmatched or older invoices are excluded. Existing collection, expense and due amounts will not change.") },
         confirmButton = { TextButton(onClick = {
             confirmInvoices = false
@@ -1275,7 +1283,7 @@ private fun ImportCenterScreen(database: AbdDatabase, theme: AppTheme, openWeekl
         }) { Text("Confirm save") } },
         dismissButton = { TextButton(onClick = { confirmInvoices = false }) { Text("Cancel") } }
     )
-    if (preview.isNotEmpty()) AlertDialog(onDismissRequest = { preview = emptyList() }, title = { Text("Review collection import") }, text = {
+    if (preview.isNotEmpty()) AlertDialog(onDismissRequest = { preview = emptyList() }, title = { OneHeading("Review collection import") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("Entries: ${preview.size}")
             Text("Collection: " + money(preview.sumOf { it.second }))

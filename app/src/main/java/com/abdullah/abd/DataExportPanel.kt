@@ -146,7 +146,7 @@ internal fun DataExportPanel(database: AbdDatabase, theme: AppTheme) {
     Spacer(Modifier.height(10.dp))
     Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=theme.panel)) {
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-            Text("ENCRYPTED DATA SNAPSHOT",fontWeight=FontWeight.Bold,color=theme.accent)
+            OneHeading("ENCRYPTED DATA SNAPSHOT",color=theme.accent)
             Text("Exports database tables and app preferences. Choose a private folder or your Drive document provider. Keep the original data until a restore has been tested.",fontSize=12.sp)
             OutlinedTextField(password,{password=it},label={Text("Export password (10+ characters)")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
             OutlinedTextField(confirm,{confirm=it},label={Text("Confirm password")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
@@ -162,7 +162,7 @@ internal fun DataExportPanel(database: AbdDatabase, theme: AppTheme) {
     Spacer(Modifier.height(12.dp))
     Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=CardDefaults.cardColors(containerColor=theme.panel)) {
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text("VERIFY / RESTORE DATABASE",fontWeight=FontWeight.Bold,color=theme.accent)
+            OneHeading("VERIFY / RESTORE DATABASE",color=theme.accent)
             Text("Restore is available only on a fresh, empty database. This restores database records, not appearance, Work Done requests or other saved preferences. Existing data is never overwritten.",fontSize=12.sp)
             OutlinedTextField(restorePassword,{restorePassword=it},label={Text("Backup password")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
             OutlinedButton(onClick={candidate=null;message="";restorePicker.launch(arrayOf("*/*"))},enabled=!busy && restorePassword.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("Open and verify backup") }
@@ -176,7 +176,7 @@ internal fun DataExportPanel(database: AbdDatabase, theme: AppTheme) {
             }
         }
     }
-    if(confirmRestore) AlertDialog(onDismissRequest={confirmRestore=false},title={Text("Restore database?")},text={Text("All database records in this backup will be imported only if this installation contains no records. App preferences will not be restored.")},confirmButton={
+    if(confirmRestore) AlertDialog(onDismissRequest={confirmRestore=false},title={OneHeading("Restore database?")},text={Text("All database records in this backup will be imported only if this installation contains no records. App preferences will not be restored.")},confirmButton={
         TextButton(onClick={
             val snapshot=candidate
             confirmRestore=false
