@@ -33,30 +33,41 @@ import java.util.Locale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 
-internal val Pine = Color(0xff15251d)
-internal val Lime = Color(0xffcaff97)
-private val Paper = Color(0xfff8faf5)
-private val Mint = Color(0xffe8f0e7)
+internal val Pine = Color(0xff242157)
+internal val Lime = Color(0xff89e2ff)
+private val Paper = Color(0xff04050b)
+private val Mint = Color(0xff181b2c)
 
 @Composable
 internal fun Ribbon(modifier: Modifier) {
-    Canvas(modifier.aspectRatio(1.39f)) {
-        val x = size.width / 150f
-        val y = size.height / 108f
-        val back = Path().apply {
-            moveTo(x*75,y*22); lineTo(x*119,y*11); lineTo(x*147,y*73)
-            cubicTo(x*154,y*89,x*144,y*101,x*129,y*101)
-            lineTo(x*105,y*101); close()
+    Canvas(modifier.aspectRatio(1.2f)) {
+        val sx=size.width/120f
+        val sy=size.height/100f
+        run {
+            val left=Path().apply {
+                moveTo(10*sx,96*sy)
+                quadraticBezierTo(-6*sx,85*sy,6*sx,65*sy)
+                lineTo(43*sx,8*sy)
+                quadraticBezierTo(55*sx,-7*sy,76*sx,8*sy)
+                lineTo(61*sx,28*sy); close()
+            }
+            drawPath(left,Brush.verticalGradient(listOf(Color(0xff453de0),Lime)))
+            val lower=Path().apply {
+                moveTo(17*sx,99*sy);lineTo(36*sx,69*sy)
+                quadraticBezierTo(42*sx,58*sy,60*sx,58*sy)
+                lineTo(99*sx,58*sy);lineTo(107*sx,88*sy);lineTo(64*sx,88*sy)
+                quadraticBezierTo(56*sx,99*sy,45*sx,99*sy);close()
+            }
+            drawPath(lower,Brush.horizontalGradient(listOf(Lime,Color(0xff829cff),Color(0xff4328a4))))
+            val right=Path().apply {
+                moveTo(42*sx,10*sy)
+                quadraticBezierTo(60*sx,-10*sy,77*sx,9*sy)
+                lineTo(116*sx,68*sy)
+                quadraticBezierTo(124*sx,81*sy,107*sx,88*sy)
+                lineTo(59*sx,18*sy);quadraticBezierTo(52*sx,7*sy,42*sx,10*sy);close()
+            }
+            drawPath(right,Brush.verticalGradient(listOf(Lime,Color(0xff9694ff),Color(0xffb989ff))))
         }
-        drawPath(back,Brush.linearGradient(listOf(Pine,Color(0xff195d42),Color(0xff63ba6c),Lime),Offset(x*90,y*25),Offset(x*144,y*105)))
-        val front = Path().apply {
-            moveTo(0f,y*108); lineTo(x*68,y*10)
-            quadraticBezierTo(x*75,0f,x*85,0f);lineTo(x*103,0f)
-            quadraticBezierTo(x*119,0f,x*124,y*16);lineTo(x*133,y*40)
-            cubicTo(x*121,y*20,x*102,y*25,x*89,y*46)
-            lineTo(x*57,y*92);quadraticBezierTo(x*46,y*108,x*26,y*108);close()
-        }
-        drawPath(front, Brush.verticalGradient(listOf(Color(0xffdfffae),Color(0xffb2f679),Color(0xff389965))))
     }
 }
 
@@ -77,15 +88,15 @@ private fun Pass(success: Boolean) {
     Box(Modifier.fillMaxWidth().height(248.dp),contentAlignment=Alignment.Center) {
         if (!success) Canvas(Modifier.size(214.dp).rotate(31f)) {
             listOf(.96f,.88f).forEach { v ->
-                drawOval(Color(0xffbccfbc),Offset(size.width*(1-.76f*v)/2,size.height*(1-v)/2),
+                drawOval(Color(0xff504b90),Offset(size.width*(1-.76f*v)/2,size.height*(1-v)/2),
                     Size(size.width*.76f*v,size.height*v),style=androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx()))
             }
         }
         Box(Modifier.width(220.dp).height(126.dp).rotate(17f)
-            .background(Brush.linearGradient(listOf(Color(0xffa2d9ab),Color(0xffe7f6df))),RoundedCornerShape(15.dp)))
+            .background(Brush.linearGradient(listOf(Color(0xff1d88fa),Color(0xff9062ed))),RoundedCornerShape(15.dp)))
         Box(Modifier.offset(y=shift.dp).rotate(if(success) -7f else -9f).widthIn(max=280.dp)
             .fillMaxWidth(.87f).aspectRatio(1.96f).shadow(10.dp,RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(listOf(Color(0xff344d3f),Color(0xff101b17),Color(0xff1e382d))),RoundedCornerShape(16.dp))
+            .background(Brush.linearGradient(listOf(Color(0xff1846a4),Color(0xff090e24),Color(0xff462487))),RoundedCornerShape(16.dp))
             .drawWithContent {
                 drawContent()
                 listOf(0f,size.width).forEach { drawCircle(Paper,10.dp.toPx(),Offset(it,size.height/2)) }
@@ -121,22 +132,16 @@ internal fun Welcome(done:()->Unit) {
     fun back() { page = if(page>=3) 2 else (page-1).coerceAtLeast(0) }
     fun access(name:String) { method=name; page=5 }
     BackHandler(page>0) { back() }
-    MaterialTheme(colorScheme=lightColorScheme(primary=Pine,background=Paper,onBackground=Pine), typography=appTypography(appFontFamily(21),0)) {
-        Surface(color=Paper,contentColor=Pine,modifier=Modifier.fillMaxSize()) {
+    MaterialTheme(colorScheme=darkColorScheme(primary=Lime,background=Paper,onBackground=Color.White,surface=Mint,onSurface=Color.White), typography=appTypography(appFontFamily(21),0)) {
+        Surface(color=Paper,contentColor=Color.White,modifier=Modifier.fillMaxSize()) {
             AnimatedContent(page, transitionSpec={ (fadeIn(tween(310))+slideInHorizontally { it/8 }) togetherWith fadeOut(tween(160)) },label="welcome") { target ->
                 BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val available = maxHeight
                     val narrow = maxWidth < 360.dp
                     if(target==0) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            drawRect(Brush.radialGradient(listOf(Color(0xffe5f3dc),Paper),radius=size.height*.49f))
-                            for(c in listOf(Offset(-size.width*.3f,-size.height*.12f),Offset(size.width*1.32f,size.height*1.15f))) {
-                                listOf(.74f,.78f).forEach { drawCircle(Color(0xffd4e7d4),size.width*it,c,style=androidx.compose.ui.graphics.drawscope.Stroke(if(it<.76f) 13.dp.toPx() else 3.dp.toPx())) }
-                            }
-                        }
-                        LaunchedEffect(Unit) { kotlinx.coroutines.delay(4300); if(page==0) page=1 }
-                    }
-                    Column(Modifier.fillMaxSize().then(if(target==0) Modifier.clickable { page=1 } else Modifier)
+                        LaunchedEffect(Unit) { kotlinx.coroutines.delay(2250); if(page==0) page=1 }
+                        GalaxyLaunch { page=1 }
+                    } else Column(Modifier.fillMaxSize()
                         .verticalScroll(rememberScrollState()).heightIn(min=available).padding(horizontal=24.dp,vertical=18.dp),
                         horizontalAlignment=Alignment.CenterHorizontally) {
                         if(target in 1..4) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -144,18 +149,6 @@ internal fun Welcome(done:()->Unit) {
                             if(target==1) TextButton(onClick={page=2},colors=ButtonDefaults.textButtonColors(containerColor=Mint)) { Text("Skip") }
                         }
                         when(target) {
-                            0 -> {
-                                val reveal=remember { Animatable(0f) }
-                                LaunchedEffect(Unit) { reveal.animateTo(1f,tween(850)) }
-                                Column(Modifier.heightIn(min=available*.86f).graphicsLayer { alpha=reveal.value; translationY=(1f-reveal.value)*42f },
-                                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                                    Ribbon(Modifier.width(150.dp))
-                                    Text("ABD ONE",fontSize=if(narrow) 49.sp else 59.sp,lineHeight=70.sp,letterSpacing=(-3).sp,fontWeight=FontWeight.Black)
-                                    Spacer(Modifier.height(48.dp))
-                                    WelcomeText("Smarter routes.\nSeamless collections.","Secure access for your\nbusiness workspace.")
-                                }
-                                Text("Tap to continue",fontSize=11.sp,color=Color.DarkGray)
-                            }
                             1 -> {
                                 Spacer(Modifier.height(available*.055f))
                                 Pass(false)
@@ -166,11 +159,11 @@ internal fun Welcome(done:()->Unit) {
                             }
                             2 -> {
                                 Spacer(Modifier.height(14.dp));Wordmark(if(narrow) 28 else 34);Spacer(Modifier.height(18.dp))
-                                WelcomeText("Get secure access","Continue with your preferred method to access your business workspace.",false)
+                                WelcomeText("Open your workspace","Continue with your preferred method to access your business workspace.",false)
                                 Spacer(Modifier.height(22.dp))
                                 listOf("Google","Email","Mobile Number").forEachIndexed { i,label ->
                                     Surface(onClick={when(i){0->access("Google");1->page=3;else->page=4}},
-                                        color=Color.White,shadowElevation=2.dp,shape=CircleShape,modifier=Modifier.fillMaxWidth().padding(vertical=5.dp)) {
+                                        color=Mint,contentColor=Color.White,shadowElevation=2.dp,shape=CircleShape,modifier=Modifier.fillMaxWidth().padding(vertical=5.dp)) {
                                         Row(Modifier.heightIn(min=54.dp).padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically) {
                                             if(i==0) Text("G",fontWeight=FontWeight.Black,color=Color(0xff246ad5),fontSize=20.sp)
                                             else Icon(if(i==1) Icons.Outlined.Email else Icons.Outlined.PhoneAndroid,null)
@@ -201,7 +194,7 @@ internal fun Welcome(done:()->Unit) {
                             }
                             5 -> {
                                 Spacer(Modifier.height(28.dp))
-                                Icon(Icons.Outlined.Check,null,Modifier.size(68.dp).background(Mint,RoundedCornerShape(20.dp)).padding(14.dp),tint=Color(0xff207755))
+                                Icon(Icons.Outlined.Check,null,Modifier.size(68.dp).background(Mint,RoundedCornerShape(20.dp)).padding(14.dp),tint=Color(0xff89e2ff))
                                 Spacer(Modifier.height(18.dp))
                                 WelcomeText("You've got access","Your ABD ONE workspace\nis ready to go.")
                                 Spacer(Modifier.height(32.dp));Pass(true)
@@ -211,7 +204,7 @@ internal fun Welcome(done:()->Unit) {
                             }
                         }
                         if(target<=1) Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                            repeat(3) { i -> Box(Modifier.padding(vertical=10.dp).size(8.dp).background(if(i==target) Color(0xff207659) else Color(0xffcdd4d0),CircleShape).clickable { page=i }) }
+                            repeat(3) { i -> Box(Modifier.padding(vertical=10.dp).size(8.dp).background(if(i==target) Color(0xff89e2ff) else Color(0xff494659),CircleShape).clickable { page=i }) }
                         }
                     }
                 }
@@ -225,5 +218,5 @@ private fun WelcomeText(title:String,sub:String,center:Boolean=true) {
     val align=if(center) TextAlign.Center else TextAlign.Start
     OneHeading(title,Modifier.fillMaxWidth(),fontSize=28.sp,lineHeight=32.sp,textAlign=align)
     Spacer(Modifier.height(12.dp))
-    Text(sub,Modifier.fillMaxWidth(),fontSize=14.sp,lineHeight=22.sp,color=Color(0xff606866),textAlign=align)
+    Text(sub,Modifier.fillMaxWidth(),fontSize=14.sp,lineHeight=22.sp,color=Color(0xffc4c8d7),textAlign=align)
 }

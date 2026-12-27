@@ -30,7 +30,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 
-internal val Leaf = Color(0xff20745c)
+internal val Leaf = Color(0xff354cc7)
 internal val localDay get() = LocalDate.now(ZoneId.of("Asia/Dubai"))
 internal fun fmt(value: Double) = String.format(Locale.US,"%,.2f",value)
 internal val ShopRecord.balance get() = totalDue - collection
@@ -66,7 +66,7 @@ internal class WeekView(val db:AbdDatabase,val today:LocalDate) {
 
 @Composable
 internal fun BrandImage(resource:Int,modifier:Modifier) {
-    if(resource==R.drawable.ribbon_mark) Box(modifier.background(Color(0xfff5f7f3),RoundedCornerShape(24)),contentAlignment=Alignment.Center) {
+    if(resource==R.drawable.ribbon_mark) Box(modifier.background(Color(0xff101124),RoundedCornerShape(24)),contentAlignment=Alignment.Center) {
         Ribbon(Modifier.fillMaxWidth(.76f))
     } else Image(androidx.compose.ui.res.painterResource(resource),"ABD ONE",modifier.clip(RoundedCornerShape(24)).scale(if(resource==R.drawable.abd_one_logo) 1.49f else 1f))
 }
@@ -109,7 +109,7 @@ internal fun WorkspaceHeader(dark:Boolean,switch:()->Unit,go:(String)->Unit) {
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
         Column(Modifier.weight(1f)) {
             Wordmark(19)
-            SmallText("THEME 06 · WORKSPACE",size=9)
+            SmallText("GALAXY",size=9)
         }
         listOf("Switch theme" to if(dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
             "Workspace" to Icons.Outlined.MoreHoriz,"QR Hub" to Icons.Outlined.QrCode,
@@ -127,12 +127,12 @@ internal fun OneNavigation(current:String,navigate:(String)->Unit) {
     val tabs=listOf("Home" to Icons.Outlined.Home,"Shops" to Icons.Outlined.Storefront,"Collect" to Icons.Outlined.MoveToInbox,
         "Route" to Icons.Outlined.Route,"Reports" to Icons.Outlined.BarChart)
     Row(Modifier.navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp).fillMaxWidth()
-        .shadow(8.dp,RoundedCornerShape(34.dp)).background(if(MaterialTheme.colorScheme.background.luminance()<.5f) Color(0xff060f0b) else Pine)
+        .shadow(8.dp,RoundedCornerShape(34.dp)).background(if(MaterialTheme.colorScheme.background.luminance()<.5f) Color(0xff11121c) else Pine)
         .padding(6.dp),verticalAlignment=Alignment.CenterVertically) {
         tabs.forEach { (label,icon) ->
             val selected=label==current || (label=="Shops" && current in listOf("Pending","Collected","Directory")) || (label=="Reports"&&current=="Exports")
-            val tint=if(selected) Pine else Color(0xffe7eee7)
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(if(selected) Color(0xffe7f3e4) else Color.Transparent)
+            val tint=if(selected) Pine else Color(0xffe0e2fa)
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(if(selected) Color(0xffbee6ff) else Color.Transparent)
                 .clickable { navigate(label) }.heightIn(min=63.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 if(label=="Collect") Box(Modifier.size(40.dp).background(Lime,CircleShape),contentAlignment=Alignment.Center) {
                     Icon(icon,null,Modifier.size(23.dp),tint=Pine)
@@ -149,12 +149,13 @@ private fun NetPass(w:WeekView) {
     val angle by animateFloatAsState(if(flip) 180f else 0f,tween(490),label="Net card")
     val shape=RoundedCornerShape(20.dp)
     Box(Modifier.fillMaxWidth().graphicsLayer { rotationY=if(angle>90) angle-180 else angle; cameraDistance=14*density }
-        .shadow(9.dp,shape).background(Brush.radialGradient(listOf(Color(0xff2b573d),Color(0xff14261e),Color(0xff0d1612)),
-        center=androidx.compose.ui.geometry.Offset(960f,0f),radius=1250f))
-        .clickable(onClickLabel="Flip net amount card") { flip=!flip }.heightIn(min=220.dp).padding(20.dp)) {
+        .clip(shape).background(Color(0xff050717))
+        .clickable(onClickLabel="Flip net amount card") { flip=!flip }.heightIn(min=206.dp)) {
+        GalaxySky(Modifier.matchParentSize())
+        Box(Modifier.padding(18.dp)) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             if(angle<=90f) {
-                Ribbon(Modifier.align(Alignment.TopEnd).width(103.dp).alpha(.16f))
+                Ribbon(Modifier.align(Alignment.TopEnd).width(32.dp))
                 Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Text("NET AMOUNT",fontWeight=FontWeight.Bold,fontSize=15.sp,letterSpacing=1.sp,color=Color(0xffd7e2dc))
                     Row(verticalAlignment=Alignment.Bottom) {
@@ -162,6 +163,7 @@ private fun NetPass(w:WeekView) {
                         val amount=fmt(w.net)
                         Text(amount,fontSize=if(amount.length<10) 35.sp else 26.sp,lineHeight=41.sp,letterSpacing=(-1.4).sp,fontWeight=FontWeight.ExtraBold)
                     }
+                    SmallText("This week  ·  "+w.caption,color=Color.White,size=11)
                     HorizontalDivider(color=Color.White.copy(.16f))
                     Row {
                         listOf(w.paid to "Collected",w.pending.size to "Pending").forEachIndexed { i,(n,title) ->
@@ -181,6 +183,7 @@ private fun NetPass(w:WeekView) {
                 }
             }
         }
+    }
     }
     Row(Modifier.fillMaxWidth().padding(top=6.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
         Icon(Icons.Outlined.Sync,null,Modifier.size(14.dp));SmallText("  Tap card to flip",size=10)
@@ -224,36 +227,37 @@ internal fun HistoryRows(w:WeekView,limit:Int=Int.MAX_VALUE) {
 internal fun OneDashboard(w:WeekView,theme:AppTheme,compact:Boolean,go:(String)->Unit) {
     val gap=if(compact) 12.dp else 18.dp
     Spacer(Modifier.height(gap))
-    OneHeading("Hi, Abdullah",fontSize=29.sp)
     Row(verticalAlignment=Alignment.CenterVertically) {
-        SmallText(w.pending.size.toString()+" shops pending this week",Modifier.weight(1f))
-        SmallText(w.caption,Modifier.background(MaterialTheme.colorScheme.surfaceVariant,CircleShape).padding(7.dp),10,true,theme.accent)
+        OneHeading("Hi, Abdullah",Modifier.weight(1f),fontSize=23.sp)
+        SmallText(w.today.format(java.time.format.DateTimeFormatter.ofPattern("EEE, d MMM",Locale.US)),size=12)
     }
     Spacer(Modifier.height(gap))
     NetPass(w)
     Spacer(Modifier.height(gap))
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        listOf("Collected" to Icons.Outlined.Done,"Pending" to Icons.Outlined.Schedule).forEach { (label,icon) ->
-            Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(theme.panel).clickable {go(label)}.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                Icon(icon,null,Modifier.size(16.dp),tint=theme.accent)
-                SmallText(" "+label+" shops",Modifier.weight(1f),11,true,LocalContentColor.current)
-                Text("›")
-            }
-        }
-    }
-    Spacer(Modifier.height(gap))
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        listOf("Collection" to Icons.Outlined.MoveToInbox,"Expense" to Icons.Outlined.ReceiptLong,"Submit cash" to Icons.Outlined.Payments).forEachIndexed { i,(label,icon) ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if(i==0) MaterialTheme.colorScheme.surfaceVariant else theme.panel)
-                .clickable { go(listOf("Collect","Expenses","Cash Submit")[i]) }.padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Box(Modifier.size(36.dp).background(if(i==0) theme.accent else MaterialTheme.colorScheme.surfaceVariant,CircleShape),contentAlignment=Alignment.Center) {
-                    Icon(icon,null,Modifier.size(19.dp),tint=if(i==0) MaterialTheme.colorScheme.onPrimary else theme.accent)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+        val actions=listOf("Collect" to Icons.Outlined.MoveToInbox,"Expenses" to Icons.Outlined.ReceiptLong,
+            "Cash Submit" to Icons.Outlined.Payments,"Import Center" to Icons.Outlined.FileUpload)
+        actions.forEachIndexed { i,(target,icon) ->
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable {go(target)}.padding(vertical=4.dp),
+                horizontalAlignment=Alignment.CenterHorizontally) {
+                Box(Modifier.size(52.dp).background(if(i==0) Brush.linearGradient(listOf(Color(0xff8ceaff),Color(0xffb398ff)))
+                    else Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant,theme.panel)),CircleShape),
+                    contentAlignment=Alignment.Center) {
+                    Icon(icon,null,Modifier.size(24.dp),tint=if(i==0) Color(0xff0b1031) else LocalContentColor.current)
                 }
-                SmallText(label,Modifier.padding(top=5.dp),11,true,LocalContentColor.current)
+                SmallText(listOf("Collection","Expenses","Submit cash","Import")[i],Modifier.padding(top=6.dp),11,true,LocalContentColor.current)
             }
         }
     }
     Spacer(Modifier.height(gap))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+        listOf("Collected" to w.paid,"Pending" to w.pending.size).forEach { (label,count)->
+            Panel(Modifier.weight(1f),{ go(label) }) {
+                SmallText(label+" shops",size=12,bold=true)
+                OneHeading(count.toString(),fontSize=24.sp,color=theme.accent)
+            }
+        }
+    }
     HeadingRow("Smart Collection Route","View route"){go("Route")}
     val next=orderedStops(w,LocalContext.current).firstOrNull()
     Panel(Modifier.drawBehind { drawRect(theme.accent,size=androidx.compose.ui.geometry.Size(4.dp.toPx(),size.height)) },{go("Route")}) {

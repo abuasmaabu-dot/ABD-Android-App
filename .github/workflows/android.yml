@@ -3,7 +3,7 @@ name: Build ABD ONE APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, abd-premium-ui, abd-one ]
+    branches: [ main, abd-premium-ui, abd-one, abd-one-galaxy ]
 
 permissions:
   contents: read
@@ -30,14 +30,14 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ABD-ONE-debug-apk
+          name: ABD-ONE-Galaxy-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Enable hardware acceleration for the runner
-        if: github.ref == 'refs/heads/abd-one'
+        if: github.ref == 'refs/heads/abd-one' || github.ref == 'refs/heads/abd-one-galaxy'
         run: sudo chown "$USER" /dev/kvm
       - name: Test the welcome and workspace flow on Android 35
-        if: github.ref == 'refs/heads/abd-one'
+        if: github.ref == 'refs/heads/abd-one' || github.ref == 'refs/heads/abd-one-galaxy'
         timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:

@@ -73,7 +73,7 @@ private val themes = listOf(
     AppTheme("Forest Heritage", Color(0xFF142017), Color(0xFF26382B), Color(0xFFA4BF8B)),
     AppTheme("Copper Noir", Color(0xFF12100F), Color(0xFF26201D), Color(0xFFC58E71)),
     AppTheme("Pearl Silver", Color(0xFFE8EAEE), Color(0xFFFFFFFF), Color(0xFF64748B)),
-    AppTheme("ABD ONE", Color(0xfff5f7f3), Color.White, Leaf)
+    AppTheme("ABD ONE", Color(0xfff4f6ff), Color.White, Leaf)
 )
 
 class MainActivity : ComponentActivity() {
@@ -87,9 +87,9 @@ class MainActivity : ComponentActivity() {
                     (java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Dubai")).hour % openingColors.size)
                 } else prefs.getInt("opening_style", 0).coerceIn(0, 9)
             }
-            val openingEnabled = remember { prefs.getBoolean("opening_enabled", false) }
+            val openingEnabled = remember { prefs.getBoolean("opening_enabled", true) }
             var opening by remember { mutableStateOf(openingEnabled) }
-            LaunchedEffect(Unit) { if (openingEnabled) kotlinx.coroutines.delay(1200); opening = false }
+            LaunchedEffect(Unit) { if (openingEnabled) kotlinx.coroutines.delay(if(openingStyle==0) 2000L else 1200L); opening = false }
             val headings = remember { HeadingFontStore(applicationContext) }
             LaunchedEffect(headings) { headings.load() }
             CompositionLocalProvider(
@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                     opening=false
                     tour=false
                 } else if (opening) {
-                    AbdOpeningArtwork(openingStyle, openingColors[openingStyle], Modifier.fillMaxSize())
+                    if(openingStyle==0) GalaxyLaunch { opening=false } else AbdOpeningArtwork(openingStyle, openingColors[openingStyle], Modifier.fillMaxSize())
                 } else AbdApp { tour=true }
             }
         }
@@ -123,10 +123,10 @@ private fun AbdApp(replay:()->Unit) {
     var compactDashboard by remember { mutableStateOf(preferences.getBoolean("compact_dashboard", true)) }
     val deviceDensity = LocalDensity.current
     val one = selectedTheme == themes.lastIndex
-    var dark by remember { mutableStateOf(preferences.getBoolean("dark_06",false)) }
+    var dark by remember { mutableStateOf(preferences.getBoolean("dark_galaxy",true)) }
     val theme = if(!one) themes[selectedTheme] else if(dark)
-        AppTheme("ABD ONE",Color(0xff111815),Color(0xff202a25),Color(0xffb7f394))
-        else AppTheme("ABD ONE",Color(0xfff5f7f3),Color.White,Leaf)
+        AppTheme("ABD ONE",Color(0xff030409),Color(0xff13141c),Color(0xff8bddff))
+        else AppTheme("ABD ONE",Color(0xfff4f6ff),Color.White,Leaf)
     var dialog by remember { mutableStateOf("") }
     var pos by remember { mutableStateOf<ShopRecord?>(null) }
     var revision by remember { mutableIntStateOf(0) }
@@ -162,10 +162,10 @@ private fun AbdApp(replay:()->Unit) {
     }
     val baseColors = if (light) lightColorScheme() else darkColorScheme()
     MaterialTheme(typography = appTypography(appFont, typeStyle), colorScheme = baseColors.copy(
-        background = theme.background, surface = theme.panel, primary = theme.accent, surfaceVariant = if(one) (if(dark) Color(0xff2b4030) else Color(0xffe3f1e6)) else if (light) Color(0xFFE4E8ED) else theme.panel, onSurfaceVariant = if (light) Color(0xFF4B5563) else Color(0xFFD3D7DF),
+        background = theme.background, surface = theme.panel, primary = theme.accent, surfaceVariant = if(one) (if(dark) Color(0xff242742) else Color(0xffe3e9ff)) else if (light) Color(0xFFE4E8ED) else theme.panel, onSurfaceVariant = if (light) Color(0xFF4B5563) else Color(0xFFD3D7DF),
         onPrimary = if (light) Color.White else Color(0xFF08090C), secondaryContainer = theme.accent.copy(alpha = 0.18f), onSecondaryContainer = theme.accent,
-        onBackground = if (one) (if(dark) Color(0xfff1f5f0) else Color(0xff18221d)) else if (light) Color(0xFF17202A) else Color.White,
-        onSurface = if (one) (if(dark) Color(0xfff1f5f0) else Color(0xff18221d)) else if (light) Color(0xFF17202A) else Color.White
+        onBackground = if (one) (if(dark) Color(0xfff7f8ff) else Color(0xff161931)) else if (light) Color(0xFF17202A) else Color.White,
+        onSurface = if (one) (if(dark) Color(0xfff7f8ff) else Color(0xff161931)) else if (light) Color(0xFF17202A) else Color.White
     )) {
         if(dialog.isNotBlank()) EntrySheet(dialog,w,pos,{dialog="";pos=null},{
             revision++
@@ -176,7 +176,7 @@ private fun AbdApp(replay:()->Unit) {
             containerColor = theme.background,
             topBar = { if(one) WorkspaceHeader(dark,{
                 dark=!dark
-                preferences.edit().putBoolean("dark_06",dark).apply()
+                preferences.edit().putBoolean("dark_galaxy",dark).apply()
             },::navigate) },
             bottomBar = {
                 if (one) OneNavigation(selectedTab,::navigate)
@@ -742,7 +742,7 @@ internal fun appTypography(family: FontFamily, style: Int): Typography {
 private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, compactDashboard: Boolean, onCompactDashboard: (Boolean) -> Unit, fontPercent: Int, graphic: Int, intensity: Int, onGraphic: (Int) -> Unit, onIntensity: (Int) -> Unit, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE)
     var quote by remember { mutableStateOf(prefs.getBoolean("daily_quote", true)) }
-    var openingEnabled by remember { mutableStateOf(prefs.getBoolean("opening_enabled", false)) }
+    var openingEnabled by remember { mutableStateOf(prefs.getBoolean("opening_enabled", true)) }
     var openingStyle by remember { mutableIntStateOf(prefs.getInt("opening_style", 0).coerceIn(0, 9)) }
     var openingShuffle by remember { mutableStateOf(prefs.getBoolean("opening_shuffle", false)) }
     var previewOpening by remember { mutableStateOf(false) }
@@ -817,8 +817,8 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
         openingColors.forEachIndexed { index, color ->
             Card(onClick = { openingStyle = index; openingShuffle = false; prefs.edit().putInt("opening_style", index).putBoolean("opening_shuffle", false).apply() }, modifier = Modifier.width(110.dp), colors = CardDefaults.cardColors(containerColor = theme.panel)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AbdOpeningArtwork(index, color, Modifier.fillMaxWidth().height(140.dp), animate = false)
-                    Text(openingStyleNames[index], fontSize = 10.sp, modifier = Modifier.padding(4.dp))
+                    if(index==0) GalaxySky(Modifier.fillMaxWidth().height(140.dp),true) else AbdOpeningArtwork(index, color, Modifier.fillMaxWidth().height(140.dp), animate = false)
+                    Text(if(index==0) "Galaxy" else openingStyleNames[index], fontSize = 10.sp, modifier = Modifier.padding(4.dp))
                     Text(if (openingStyle == index && !openingShuffle) "Selected" else "Select", color = theme.accent, fontSize = 10.sp, modifier = Modifier.padding(bottom = 6.dp))
                 }
             }
@@ -827,8 +827,8 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
     OutlinedButton(onClick = { previewOpening = true }, modifier = Modifier.fillMaxWidth()) { Text("Preview opening animation") }
     if (previewOpening) {
         val previewStyle = if (openingShuffle) java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Dubai")).hour % openingColors.size else openingStyle
-        AlertDialog(onDismissRequest = { previewOpening = false }, title = { OneHeading(openingStyleNames[previewStyle]) }, text = {
-            AbdOpeningArtwork(previewStyle, openingColors[previewStyle], Modifier.fillMaxWidth().height(340.dp))
+        AlertDialog(onDismissRequest = { previewOpening = false }, title = { OneHeading(if(previewStyle==0) "Galaxy" else openingStyleNames[previewStyle]) }, text = {
+            if(previewStyle==0) Box(Modifier.fillMaxWidth().height(340.dp)) { GalaxyLaunch { previewOpening=false } } else AbdOpeningArtwork(previewStyle, openingColors[previewStyle], Modifier.fillMaxWidth().height(340.dp))
         }, confirmButton = { TextButton(onClick = { previewOpening = false }) { Text("Done") } })
     }
 
