@@ -26,7 +26,9 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build debug APK
-        run: gradle assembleDebug
+        run: |
+          gradle assembleDebug assembleDebugAndroidTest
+          gradle --stop
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -43,7 +45,14 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
-          profile: pixel_6
+          target: default
+          ram-size: 2048M
+          cores: 2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -skin 720x1440
           disable-animations: true
-          script: gradle connectedDebugAndroidTest
+          script: |
+            adb shell wm density 300
+            adb install -t app/build/outputs/apk/debug/app-debug.apk
+            adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w com.abdullah.abd.galaxy.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+            grep -F "OK (1 test)" result.txt
