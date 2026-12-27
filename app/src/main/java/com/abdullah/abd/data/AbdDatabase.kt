@@ -716,6 +716,7 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
         require(snapshot.getInt("format") == 1 && snapshot.getInt("schema_version") == db.version) { "Backup version is incompatible" }
         val core = listOf("shops","accounting_weeks","active_week","weekly_shop_archive","payments","expenses","commissions","cash_submissions","cash_submission_denominations","shortage_settlements","expense_categories")
         val optional = linkedMapOf(
+            "field_sales" to salesTable,
             "collection_imports" to "CREATE TABLE IF NOT EXISTS collection_imports (fingerprint TEXT PRIMARY KEY, imported_at TEXT NOT NULL)",
             "verified_invoices" to """CREATE TABLE IF NOT EXISTS verified_invoices (invoice_no TEXT PRIMARY KEY NOT NULL, week_start TEXT NOT NULL, pos_id TEXT NOT NULL, shop_name TEXT NOT NULL, customer TEXT NOT NULL, period_start TEXT NOT NULL, period_end TEXT NOT NULL, sales TEXT NOT NULL, statement_commission TEXT NOT NULL, redeemed TEXT NOT NULL, due TEXT NOT NULL, saved_at TEXT NOT NULL, UNIQUE(week_start,pos_id))""",
             "payment_corrections" to "CREATE TABLE IF NOT EXISTS payment_corrections(original_id INTEGER PRIMARY KEY,reversal_id INTEGER UNIQUE NOT NULL,reason TEXT NOT NULL,corrected_at TEXT NOT NULL)"
@@ -772,6 +773,31 @@ class AbdDatabase(context: Context) : SQLiteOpenHelper(context, "abd_collects.db
             db.setTransactionSuccessful()
             return count
         } finally { db.endTransaction() }
+    }
+
+    private val salesTable = "CREATE TABLE IF NOT EXISTS field_sales (id INTEGER PRIMARY KEY, week_start TEXT NOT NULL, pos_id TEXT NOT NULL, quantity INTEGER NOT NULL, amount REAL NOT NULL, recorded_at TEXT NOT NULL)"
+
+    fun addSale(pos:String,quantity:Int,value:Double,week:String) {
+        require(quantity>0 && value.isFinite() && value>0) { "Enter a positive whole ticket count and sales amount" }
+        val db=writableDatabase
+        db.beginTransaction()
+        try {
+            requireOpenWeek()
+            require(activeWeek()==week) { "Import the current week before recording sales" }
+            require(getShop(pos)!=null) { "Shop not found" }
+            db.execSQL(salesTable)
+            db.insertOrThrow("field_sales",null,ContentValues().apply {
+                put("week_start",week);put("pos_id",pos);put("quantity",quantity);put("amount",value);put("recorded_at",now())
+            })
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun salesForWeek(week:String):List<List<String>> {
+        if(!readableDatabase.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='field_sales'",null).use {it.moveToFirst()}) return emptyList()
+        return readableDatabase.rawQuery("SELECT pos_id,quantity,amount FROM field_sales WHERE week_start=? ORDER BY id DESC",arrayOf(week)).use { c ->
+            buildList { while(c.moveToNext()) add(listOf(c.getString(0),c.getString(1),c.getString(2))) }
+        }
     }
 
     fun allShops(): List<ShopRecord> = searchShops()

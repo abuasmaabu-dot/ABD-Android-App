@@ -73,7 +73,7 @@ private val themes = listOf(
     AppTheme("Forest Heritage", Color(0xFF142017), Color(0xFF26382B), Color(0xFFA4BF8B)),
     AppTheme("Copper Noir", Color(0xFF12100F), Color(0xFF26201D), Color(0xFFC58E71)),
     AppTheme("Pearl Silver", Color(0xFFE8EAEE), Color(0xFFFFFFFF), Color(0xFF64748B)),
-    AppTheme("ABD ONE", Color.White, Color(0xFFF3F5F7), Color(0xFF0B0C0E))
+    AppTheme("ABD ONE", Color(0xfff5f7f3), Color.White, Leaf)
 )
 
 class MainActivity : ComponentActivity() {
@@ -81,12 +81,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val prefs = remember { getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
+            var tour by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(!prefs.getBoolean("tour_06_done",false)) }
             val openingStyle = remember {
                 if (prefs.getBoolean("opening_shuffle", false)) {
                     (java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Dubai")).hour % openingColors.size)
                 } else prefs.getInt("opening_style", 0).coerceIn(0, 9)
             }
-            val openingEnabled = remember { prefs.getBoolean("opening_enabled", true) }
+            val openingEnabled = remember { prefs.getBoolean("opening_enabled", false) }
             var opening by remember { mutableStateOf(openingEnabled) }
             LaunchedEffect(Unit) { if (openingEnabled) kotlinx.coroutines.delay(1200); opening = false }
             val headings = remember { HeadingFontStore(applicationContext) }
@@ -95,34 +96,56 @@ class MainActivity : ComponentActivity() {
                 LocalHeadingStore provides headings,
                 LocalHeadingFamily provides headings.custom
             ) {
-                if (opening) {
+                if (tour) Welcome {
+                    prefs.edit().putBoolean("tour_06_done",true).apply()
+                    opening=false
+                    tour=false
+                } else if (opening) {
                     AbdOpeningArtwork(openingStyle, openingColors[openingStyle], Modifier.fillMaxSize())
-                } else AbdApp()
+                } else AbdApp { tour=true }
             }
         }
     }
 }
 
 @Composable
-private fun AbdApp() {
+private fun AbdApp(replay:()->Unit) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
     val database = remember { AbdDatabase(context.applicationContext) }
     var selectedTab by remember { mutableStateOf("Home") }
     var selectedTheme by remember { mutableIntStateOf(preferences.getInt("abd_one_theme", themes.lastIndex).coerceIn(themes.indices)) }
-    var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 20).coerceIn(0, 20)) }
+    var selectedFont by remember { mutableIntStateOf(preferences.getInt("selected_font", 21).coerceIn(0, 21)) }
     var fontPercent by remember { mutableIntStateOf(preferences.getInt("font_percent", 100).coerceIn(85, 120)) }
-    var typeStyle by remember { mutableIntStateOf(preferences.getInt("type_style", 1).coerceIn(0, 3)) }
+    var typeStyle by remember { mutableIntStateOf(preferences.getInt("type_style", 0).coerceIn(0, 3)) }
     var graphic by remember { mutableIntStateOf(preferences.getInt("dashboard_graphic", 0).coerceIn(0, 20)) }
     var intensity by remember { mutableIntStateOf(preferences.getInt("graphic_intensity", 30).coerceIn(0, 100)) }
     var compactDashboard by remember { mutableStateOf(preferences.getBoolean("compact_dashboard", true)) }
     val deviceDensity = LocalDensity.current
-    val theme = themes[selectedTheme]
     val one = selectedTheme == themes.lastIndex
+    var dark by remember { mutableStateOf(preferences.getBoolean("dark_06",false)) }
+    val theme = if(!one) themes[selectedTheme] else if(dark)
+        AppTheme("ABD ONE",Color(0xff111815),Color(0xff202a25),Color(0xffb7f394))
+        else AppTheme("ABD ONE",Color(0xfff5f7f3),Color.White,Leaf)
+    var dialog by remember { mutableStateOf("") }
+    var pos by remember { mutableStateOf<ShopRecord?>(null) }
+    var revision by remember { mutableIntStateOf(0) }
+    var day by remember { mutableStateOf(localDay) }
+    LaunchedEffect(Unit) { while(true) { kotlinx.coroutines.delay(30000); day=localDay } }
+    val w=remember(revision,selectedTab,day) { WeekView(database,day) }
+    fun navigate(target:String) {
+        dialog="";pos=null
+        when(target) {
+            "Replay" -> replay()
+            "Collect","Sales","QR Hub","Notifications","About ABD ONE" -> dialog=target
+            else -> selectedTab=target
+        }
+    }
+    fun forShop(shop:ShopRecord) { pos=shop;dialog="Collect" }
     androidx.activity.compose.BackHandler(enabled = one && selectedTab != "Home") { selectedTab = "Home" }
     val appFont = appFontFamily(selectedFont)
     CompositionLocalProvider(LocalDensity provides Density(deviceDensity.density, deviceDensity.fontScale * fontPercent / 100f)) {
-    val light = selectedTheme in listOf(2,11,12,18,24,themes.lastIndex)
+    val light = if(one) !dark else selectedTheme in listOf(2,11,12,18,24)
     val view = androidx.compose.ui.platform.LocalView.current
     SideEffect {
         val window = (context as? android.app.Activity)?.window
@@ -139,15 +162,24 @@ private fun AbdApp() {
     }
     val baseColors = if (light) lightColorScheme() else darkColorScheme()
     MaterialTheme(typography = appTypography(appFont, typeStyle), colorScheme = baseColors.copy(
-        background = theme.background, surface = theme.panel, primary = theme.accent, surfaceVariant = if (light) Color(0xFFE4E8ED) else theme.panel, onSurfaceVariant = if (light) Color(0xFF4B5563) else Color(0xFFD3D7DF),
+        background = theme.background, surface = theme.panel, primary = theme.accent, surfaceVariant = if(one) (if(dark) Color(0xff2b4030) else Color(0xffe3f1e6)) else if (light) Color(0xFFE4E8ED) else theme.panel, onSurfaceVariant = if (light) Color(0xFF4B5563) else Color(0xFFD3D7DF),
         onPrimary = if (light) Color.White else Color(0xFF08090C), secondaryContainer = theme.accent.copy(alpha = 0.18f), onSecondaryContainer = theme.accent,
-        onBackground = if (one) theme.accent else if (light) Color(0xFF17202A) else Color.White,
-        onSurface = if (one) theme.accent else if (light) Color(0xFF17202A) else Color.White
+        onBackground = if (one) (if(dark) Color(0xfff1f5f0) else Color(0xff18221d)) else if (light) Color(0xFF17202A) else Color.White,
+        onSurface = if (one) (if(dark) Color(0xfff1f5f0) else Color(0xff18221d)) else if (light) Color(0xFF17202A) else Color.White
     )) {
+        if(dialog.isNotBlank()) EntrySheet(dialog,w,pos,{dialog="";pos=null},{
+            revision++
+            android.widget.Toast.makeText(context,if(dialog=="Sales") "Sales saved" else "Collection saved",android.widget.Toast.LENGTH_SHORT).show()
+            dialog="";pos=null
+        },::navigate)
         Scaffold(
             containerColor = theme.background,
+            topBar = { if(one) WorkspaceHeader(dark,{
+                dark=!dark
+                preferences.edit().putBoolean("dark_06",dark).apply()
+            },::navigate) },
             bottomBar = {
-                if (one) OneNavigation(selectedTab) { selectedTab = it }
+                if (one) OneNavigation(selectedTab,::navigate)
                 else NavigationBar(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).then(Modifier.background(theme.panel, RoundedCornerShape(28.dp))).then(Modifier.clip(RoundedCornerShape(28.dp))), containerColor = theme.panel, tonalElevation = 0.dp) {
                     val tabs = listOf("Home", "Shops", "Payments", "Cash Submit", "Reports", "Settings")
                     val icons = listOf(Icons.Default.Home, Icons.Default.Store, Icons.Default.Payments, Icons.Default.AccountBalanceWallet, Icons.Default.Assessment, Icons.Default.Settings)
@@ -166,23 +198,44 @@ private fun AbdApp() {
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
                 when (selectedTab) {
                     "Home" -> Column(Modifier.weight(1f).fillMaxWidth().dashboardGraphic(graphic, intensity).verticalScroll(rememberScrollState())) {
-                        if (one) OneDashboard(database, theme, compactDashboard) { selectedTab = it }
+                        if (one) OneDashboard(w,theme,compactDashboard,::navigate)
                         else HomeScreen(theme, compactDashboard) { selectedTab = it }
                     }
-                    "Shops", "Pending" -> key(selectedTab) { ShopsScreen(database, theme, selectedTab == "Pending") }
+                    "Shops", "Collected", "Pending" -> key(selectedTab) {
+                        if (one) Directory(w,theme,if(selectedTab=="Shops") "All" else selectedTab,{navigate("Directory")},{revision++},::forShop)
+                        else ShopsScreen(database,theme,selectedTab=="Pending")
+                    }
+                    "Directory" -> ShopsScreen(database,theme)
+                    "Route" -> RoutePage(w,::forShop)
+                    "Workspace" -> MorePage(w,::navigate)
+                    "History" -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                        OneHeading("Collection history",fontSize=26.sp)
+                        SmallText(w.caption,Modifier.padding(vertical=10.dp))
+                        HistoryRows(w)
+                    }
+                    "Commission" -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                        OneHeading("Commission",fontSize=27.sp)
+                        BonusPaymentPanel(database,w.shops,theme) { revision++ }
+                        PairLine("Weekly commission","AED "+fmt(w.commission))
+                    }
+                    "Closing" -> Column(Modifier.verticalScroll(rememberScrollState())) { WeeklyClosingPanel(database,theme) { revision++ } }
+                    "Exports" -> ReportsScreen(database,theme)
                     "Work Done" -> WorkDoneScreen(database, theme)
-                    "Import Center" -> ImportCenterScreen(database, theme) { selectedTab = "Shops" }
+                    "Import Center" -> ImportCenterScreen(database, theme) { selectedTab = "Directory" }
                     "Payments", "Collect", "Expenses" -> key(selectedTab) { PaymentsScreen(database, theme, selectedTab) }
                     "Cash Submit" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         Spacer(Modifier.height(12.dp))
                         OneHeading("Cash Submit", fontSize = 23.sp)
-                        CashSubmissionSection(database, theme) { }
+                        CashSubmissionSection(database, theme) { revision++ }
+                        HeadingRow("Cash history")
+                        w.cash.asReversed().forEach { PairLine(it[0],"AED "+fmt(it[2].toDouble())) }
+                        ShortagePanel(database,theme) { revision++ }
                     }
-                    "Reports" -> {
+                    "Reports" -> if(one) Analytics(w,::navigate) else {
                         WeeklyClosingPanel(database, theme) { }
                         ReportsScreen(database, theme)
                     }
-                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(database, { selectedTab = it }, selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("abd_one_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, compactDashboard, { compactDashboard = it; preferences.edit().putBoolean("compact_dashboard", it).apply() }, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
+                    "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { SettingsScreen(database, { selectedTab = if(it=="Shops") "Directory" else it }, selectedTheme, { index -> selectedTheme = index; preferences.edit().putInt("abd_one_theme", index).apply() }, selectedFont, { index -> selectedFont = index; preferences.edit().putInt("selected_font", index).apply() }, theme, compactDashboard, { compactDashboard = it; preferences.edit().putBoolean("compact_dashboard", it).apply() }, fontPercent, graphic, intensity, { graphic = it; preferences.edit().putInt("dashboard_graphic", it).apply() }, { intensity = it; preferences.edit().putInt("graphic_intensity", it).apply() }, typeStyle, { value -> typeStyle = value; preferences.edit().putInt("type_style", value).apply() }) { value -> fontPercent = value; preferences.edit().putInt("font_percent", value).apply() } }
                 }
             }
         }
@@ -543,7 +596,7 @@ private fun ShopsScreen(database: AbdDatabase, theme: AppTheme, pendingOnly: Boo
 }
 
 @Composable
-private fun AddShopDialog(theme: AppTheme, onDismiss: () -> Unit, onSave: (String, String, String, Double) -> Unit) {
+internal fun AddShopDialog(theme: AppTheme, onDismiss: () -> Unit, onSave: (String, String, String, Double) -> Unit) {
     var posId by remember { mutableStateOf("") }
     var shopName by remember { mutableStateOf("") }
     var bindWith by remember { mutableStateOf("") }
@@ -619,13 +672,16 @@ private fun SimpleScreen(title: String, description: String) {
 }
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun appFontFamily(index: Int): FontFamily = when (index) {
+internal fun appFontFamily(index: Int): FontFamily = when (index) {
     1 -> FontFamily(
         Font(R.font.alegreya_variable, weight = FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
         Font(R.font.alegreya_variable, weight = FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
         Font(R.font.alegreya_variable, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
         Font(R.font.alegreya_variable, weight = FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800)))
     )
+    21 -> FontFamily(listOf(400,500,600,700,800,900).map { w ->
+        Font(R.font.geist_abd, weight=FontWeight(w), variationSettings=FontVariation.Settings(FontVariation.weight(w)))
+    })
     2 -> FontFamily.Default
     3 -> FontFamily(Font(R.font.poppins_abd, weight = FontWeight.Bold))
     4 -> FontFamily(Font(R.font.montserrat_abd, weight = FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))))
@@ -658,7 +714,7 @@ private fun appFontFamily(index: Int): FontFamily = when (index) {
     )
 }
 
-private fun appTypography(family: FontFamily, style: Int): Typography {
+internal fun appTypography(family: FontFamily, style: Int): Typography {
     val weight = if (style == 1 || style == 3) FontWeight.Bold else FontWeight.Normal
     val bodyWeight = if (style == 1 || style == 3) FontWeight.Medium else FontWeight.Normal
     val slant = if (style >= 2) FontStyle.Italic else FontStyle.Normal
@@ -686,7 +742,7 @@ private fun appTypography(family: FontFamily, style: Int): Typography {
 private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, selected: Int, onSelect: (Int) -> Unit, selectedFont: Int, onFontSelect: (Int) -> Unit, theme: AppTheme, compactDashboard: Boolean, onCompactDashboard: (Boolean) -> Unit, fontPercent: Int, graphic: Int, intensity: Int, onGraphic: (Int) -> Unit, onIntensity: (Int) -> Unit, typeStyle: Int, onTypeStyle: (Int) -> Unit, onFontPercent: (Int) -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE)
     var quote by remember { mutableStateOf(prefs.getBoolean("daily_quote", true)) }
-    var openingEnabled by remember { mutableStateOf(prefs.getBoolean("opening_enabled", true)) }
+    var openingEnabled by remember { mutableStateOf(prefs.getBoolean("opening_enabled", false)) }
     var openingStyle by remember { mutableIntStateOf(prefs.getInt("opening_style", 0).coerceIn(0, 9)) }
     var openingShuffle by remember { mutableStateOf(prefs.getBoolean("opening_shuffle", false)) }
     var previewOpening by remember { mutableStateOf(false) }
@@ -712,9 +768,9 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
         OneHeading("PERSONALISATION", fontSize = 11.sp, color = theme.accent)
         val sections = listOf(
             Triple("Colour themes", themes[selected].name, Icons.Default.Palette),
-            Triple("App Icon Studio", "13 launcher designs", Icons.Default.Apps),
+            Triple("App Icon Studio", "14 launcher designs", Icons.Default.Apps),
             Triple("Opening animation", if (openingEnabled) "Enabled • 10 styles" else "Off", Icons.Default.PlayCircle),
-            Triple("Typography", "$fontPercent% • 21 font choices", Icons.Default.TextFields),
+            Triple("Typography", "$fontPercent% • 22 font choices", Icons.Default.TextFields),
             Triple("Dashboard", if (compactDashboard) "Compact Manager" else "Premium Balanced", Icons.Default.Dashboard),
             Triple("Report templates", reportTemplate, Icons.Default.Description),
             Triple("General appearance", "Quote and reset", Icons.Default.Tune)
@@ -743,7 +799,7 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
         Text("Daily motivational quote", modifier = Modifier.weight(1f))
         Switch(checked = quote, onCheckedChange = { quote = it; prefs.edit().putBoolean("daily_quote", it).apply() })
     }
-    OutlinedButton(onClick = { onSelect(themes.lastIndex); onFontSelect(20); onFontPercent(100); onTypeStyle(1); onGraphic(0); onIntensity(30); onCompactDashboard(true); quote = true; prefs.edit().putBoolean("daily_quote", true).apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restore default appearance") }
+    OutlinedButton(onClick = { onSelect(themes.lastIndex); onFontSelect(21); onFontPercent(100); onTypeStyle(0); onGraphic(0); onIntensity(30); onCompactDashboard(true); quote = true; prefs.edit().putBoolean("daily_quote", true).apply() }, modifier = Modifier.fillMaxWidth()) { Text("Restore default appearance") }
 
             }
             "Opening animation" -> {
@@ -792,7 +848,7 @@ private fun SettingsScreen(database: AbdDatabase, navigate: (String) -> Unit, se
     }
     OneHeading("FONT FAMILY", fontSize = 12.sp)
     Spacer(Modifier.height(9.dp))
-    val fontNames = listOf("Nunito", "Alegreya", "System Default", "Poppins", "Montserrat", "Inter", "Roboto", "Outfit", "Manrope", "Plus Jakarta Sans", "DM Sans", "Urbanist", "Sora", "Rubik", "Exo 2", "Rajdhani", "Barlow", "Oswald", "Lato", "Space Grotesk", "Lexend")
+    val fontNames = listOf("Nunito", "Alegreya", "System Default", "Poppins", "Montserrat", "Inter", "Roboto", "Outfit", "Manrope", "Plus Jakarta Sans", "DM Sans", "Urbanist", "Sora", "Rubik", "Exo 2", "Rajdhani", "Barlow", "Oswald", "Lato", "Space Grotesk", "Lexend", "Geist")
     fontNames.forEachIndexed { index, fontName ->
         Card(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { onFontSelect(index) }, colors = CardDefaults.cardColors(containerColor = theme.panel), shape = RoundedCornerShape(13.dp)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

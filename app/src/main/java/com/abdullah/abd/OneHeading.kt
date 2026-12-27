@@ -32,9 +32,9 @@ internal fun OneHeading(
         color = color,
         fontSize = fontSize,
         fontFamily = family ?: LocalTextStyle.current.fontFamily,
-        fontWeight = if (family == null) FontWeight.Bold else FontWeight.Normal,
+        fontWeight = if (family == null) (if(fontSize.isSp && fontSize.value>=23f) FontWeight.ExtraBold else FontWeight.Bold) else FontWeight.Normal,
         fontStyle = FontStyle.Normal,
-        letterSpacing = 0.sp,
+        letterSpacing = if(family==null && fontSize.isSp && fontSize.value>=16) (-fontSize.value*.032f).sp else 0.sp,
         lineHeight = if (lineHeight != TextUnit.Unspecified) lineHeight else
             if (fontSize.isSp) (fontSize.value * 1.3f).sp else TextUnit.Unspecified,
         textAlign = textAlign

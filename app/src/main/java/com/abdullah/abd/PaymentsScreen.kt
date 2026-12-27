@@ -277,7 +277,7 @@ private fun ExpenseDialog(
 }
 
 @Composable
-private fun BonusPaymentPanel(database: AbdDatabase, shops: List<ShopRecord>, theme: AppTheme, onSaved: () -> Unit) {
+internal fun BonusPaymentPanel(database: AbdDatabase, shops: List<ShopRecord>, theme: AppTheme, onSaved: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("abd_settings", android.content.Context.MODE_PRIVATE) }
     var specialEnabled by remember { mutableStateOf(prefs.getBoolean("special_bonus_enabled", false)) }
